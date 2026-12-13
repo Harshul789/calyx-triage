@@ -28,7 +28,7 @@ To run the sandbox by itself after building it, stop the supervisor and run `& $
 ## Try and test it
 
 1. Sign in as **Asha Rao**, a Requester who reports issues and confirms outcomes. Start a chat and ask Calyx to make the Dialer Call button dark purple with white text while preserving Send reminder. Ask it to run the sandbox tests and request engineering review.
-2. Switch to **Ravi Kumar**, the Engineer, to review the exact tested change in **Approvals**. **Meera Shah**, the Product Owner, reviews feature requirements. **Priya Nair**, the Admin, oversees the demo workspace.
+2. Switch to **Ravi Kumar**, the Engineer, to review the exact tested change in **Approvals**. **Meera Shah**, the Product Owner, reviews feature requirements. **Ananya Shah**, the Admin, oversees the demo workspace.
 3. After deployment, refresh the sandbox and check both buttons. Switch back to the requester and choose **Confirm resolution**.
 
 Run these checks from the repository root. They use local test fixtures.

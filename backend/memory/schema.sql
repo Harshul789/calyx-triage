@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
 INSERT OR IGNORE INTO users VALUES
     ('requester-1', 'Asha Rao', 'requester'), ('requester-2', 'Nikhil Das', 'requester'),
     ('product-owner', 'Meera Shah', 'product_owner'), ('engineer', 'Ravi Kumar', 'engineer'),
-    ('admin', 'Priya Nair', 'admin');
+    ('admin', 'Ananya Shah', 'admin');
+UPDATE users SET name = 'Ananya Shah' WHERE id = 'admin' AND name = 'Priya Nair';
 CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, knowledge_path TEXT NOT NULL
 );

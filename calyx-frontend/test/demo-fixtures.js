@@ -5,8 +5,8 @@ export const SYSTEM = "Collections Ops Console";
 export const PEOPLE = [
   { id: "requester", name: "Maya Lin", role: "Requester", initials: "ML" },
   { id: "product", name: "David Chen", role: "Product Owner", initials: "DC" },
-  { id: "engineer", name: "Priya Nair", role: "Engineer", initials: "PN" },
-  { id: "admin", name: "Alex Rivera", role: "Admin", initials: "AR" },
+  { id: "engineer", name: "Ravi Kumar", role: "Engineer", initials: "RK" },
+  { id: "admin", name: "Ananya Shah", role: "Admin", initials: "AS" },
 ];
 
 export const EXAMPLES = [
