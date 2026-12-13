@@ -59,7 +59,7 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                 state, reason = "failed", str(result.get("error", "The approved action failed."))
                 return {"case_id": case_id, "run_id": run_id, "status": state, "reason": reason,
                         "steps": steps, "messages": messages}
-        while steps < settings.max_steps:
+        while settings.max_steps is None or steps < settings.max_steps:
             request = build_request(settings, cases, case_id, playbook, registry, exchanges,
                                     system=first.system if first else None, messages=first.messages if first else None,
                                     trigger=job)
@@ -71,8 +71,9 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                                 "Case record", "Recent conversation"],
                 })
             for attempt in range(4):
-                if steps >= settings.max_steps:
-                    raise BudgetExceeded("The intake run reached its step cap during model retries.")
+                if settings.max_steps is not None and steps >= settings.max_steps:
+                    phase = job["phase"].replace("_", " ")
+                    raise BudgetExceeded(f"The {phase} run reached its demo step cap during model retries.")
                 steps += 1
                 workflow.checkpoint(job, steps)
                 try:
@@ -86,7 +87,7 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                     })
                     if not error.transient or attempt == 3:
                         raise
-                    if steps < settings.max_steps:
+                    if settings.max_steps is None or steps < settings.max_steps:
                         sleep(2 ** attempt)
             cases.event(case_id, "llm_call", "engine", {
                 "call_id": call_id, "run_id": run_id, "model": reply.model, "estimated_usd": cost / 1e9,
@@ -155,7 +156,8 @@ def work_one(settings, cases, model, case_id=None, registry=None):
             result_by_call = {id(call): result for call, result in zip(pending, results, strict=True)}
             exchanges.append(Exchange(reply, [result_by_call[id(call)] for call in reply.calls]))
         else:
-            state, reason = "budget_exceeded", "The intake run reached its step cap."
+            phase = job["phase"].replace("_", " ")
+            state, reason = "budget_exceeded", f"The {phase} run reached its demo step cap."
     except (BudgetExceeded, ContextLimit) as error:
         state, reason = "budget_exceeded", str(error)
     except (RuntimeError, ValueError) as error:

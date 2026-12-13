@@ -19,6 +19,8 @@ Open http://127.0.0.1:8200 for Triage OS and http://127.0.0.1:8100 for the Colle
 
 If the default Gemini Flash model is rate-limited, set `$env:TRIAGE_GEMINI_MODEL = 'gemini-flash-lite-latest'` before starting the API to select Flash-Lite for that process.
 
+Agent runs have no fixed step count by default. To give a scripted demo a predictable cutoff, set `$env:TRIAGE_DEMO_MAX_STEPS = '12'` before starting the API. The limit applies separately to each phase run. The API spending budgets and repeated-tool-call detection still apply.
+
 The API loads the Calyx build at startup. Restart the API if it was started before the connected build existed. The Calyx UI uses the seeded platform members and localhost role headers. Port 5174 is an optional Vite preview and proxies the same API. For an API running on 8200, set `$env:CALYX_API_ORIGIN = 'http://127.0.0.1:8200'` before starting Vite. Its default target in this workspace is 8201.
 
 ```powershell
