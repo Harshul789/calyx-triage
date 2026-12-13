@@ -1,23 +1,65 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
-import { EXAMPLES, canDecide, canSeeCase, demoTime, person, waitingLabel } from "./demo.js";
+import { EXAMPLES, canDecide, canSeeCase, demoTime, hasCaseFile, person, waitingLabel } from "./demo.js";
 
-function RecentChats({ state, actor, active }) {
-  const rows = state.cases.filter(record => canSeeCase(record, actor))
+function readRemovedChats(key) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
+
+function RecentChats({ state, actor, active, newChat }) {
+  const key = "calyx-removed-chats:" + actor;
+  const [removed, setRemoved] = useState(() => readRemovedChats(key));
+  const [lastRemoved, setLastRemoved] = useState(null);
+  const [showFiles, setShowFiles] = useState(false);
+  const label = showFiles ? "Case files" : "Recent chats";
+  const rows = state.cases.filter(record => canSeeCase(record, actor) &&
+    (showFiles ? hasCaseFile(record) : !removed.includes(record.id)))
     .toSorted((a, b) => b.updated - a.updated).slice(0, 10);
-  return <aside className="panel recent-chats" aria-labelledby="recent-heading">
-    <div className="panel-title"><h2 id="recent-heading">Recent chats</h2>
-      {active && <Link to="/start" className="text-link">New chat</Link>}
+  function updateRemoved(id, hide) {
+    const ids = new Set([...removed, ...readRemovedChats(key)]);
+    if (hide) ids.add(id);
+    else ids.delete(id);
+    const next = [...ids];
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep the current view usable. */ }
+    setRemoved(next);
+    setLastRemoved(hide ? id : null);
+  }
+  return <aside className="panel recent-chats" aria-label="Workspace history">
+    <div className="panel-title">
+      <Button to={newChat ? undefined : "/start"} onClick={newChat && (() => {
+        setShowFiles(false);
+        newChat();
+      })}>New chat</Button>
     </div>
-    {rows.length ? <nav className="recent-list" aria-label="Recent chats">
-      {rows.map(record => <Link to={"/workspace/" + record.id} className="recent-row"
-        aria-current={active === record.id ? "page" : undefined} key={record.id}>
-        <div><small>{record.connected ? record.id.slice(0, 8) : record.id}</small><Badge tone={record.phase === "closed" ? "green" : "neutral"}>
-          {record.phase === "closed" ? "Closed" : record.type}
-        </Badge></div>
-        <strong>{record.title}</strong><small>{waitingLabel(record)}</small>
-      </Link>)}
-    </nav> : <Empty title="No chats yet">Chats you start will appear here.</Empty>}
+    <div className="history-switch" role="group" aria-label="History view">
+      <button type="button" aria-pressed={!showFiles} onClick={() => setShowFiles(false)}>Recent chats</button>
+      <button type="button" aria-pressed={showFiles} onClick={() => setShowFiles(true)}>Case files</button>
+    </div>
+    {rows.length ? <nav className="recent-list" aria-label={label}>
+      {rows.map(record => <div className="recent-entry" key={record.id}>
+        <Link to={(showFiles ? "/cases/" : "/workspace/") + record.id} className="recent-row"
+          aria-current={!showFiles && active === record.id ? "page" : undefined}>
+          <div><small>{record.connected ? record.id.slice(0, 8) : record.id}</small>
+            <Badge tone={record.phase === "closed" ? "green" : "neutral"}>
+              {record.phase === "closed" ? "Closed" : hasCaseFile(record) ? record.type : "Intake"}
+            </Badge>
+          </div>
+          <strong>{record.title}</strong><small>{waitingLabel(record)}</small>
+        </Link>
+        {!showFiles && <button type="button" className="icon-button remove-chat"
+          aria-label={"Delete chat: " + record.title} title="Remove from recent chats"
+          onClick={() => updateRemoved(record.id, true)}><Icon name="trash" size={16} /></button>}
+      </div>)}
+    </nav> : <Empty title={showFiles ? "No case files yet" : "No recent chats"} />}
+    {!showFiles && lastRemoved && <div className="chat-removal">
+      <span role="status">Chat removed from this list.</span>
+      <button className="text-link" type="button" onClick={() => updateRemoved(lastRemoved, false)}>Undo</button>
+    </div>}
   </aside>;
 }
 
@@ -35,7 +77,7 @@ export function Start({ state, actor, dispatch }) {
     else submitted.current = false;
   }
   return <main className="app-width workspace-page workspace-grid" id="main">
-    <RecentChats state={state} actor={actor} />
+    <RecentChats state={state} actor={actor} newChat={() => { setText(""); prompt.current.focus(); }} />
     <section className="panel conversation intake-panel" aria-labelledby="start-title">
       <header className="panel-title chat-header"><h1 id="start-title">New chat</h1></header>
       <div className="intake-body">
@@ -81,7 +123,7 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
       <div>{workspace ? <><p className="eyebrow">Connected workspace</p>
         <h1 id="conversation-heading">{record.title}</h1></> : <h2 id="conversation-heading">Conversation</h2>}
         <p>{waitingLabel(record)}</p></div>
-      {workspace && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
+      {workspace && hasCaseFile(record) && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
     </header>
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
@@ -116,7 +158,7 @@ export function ApprovalDetail({ approval, record, actor, dispatch, inline = fal
     <p className="muted">{approval.why}</p>
     <h3>Proposed changes</h3>
     <ul>{approval.changes.map(change => <li key={change}>{change}</li>)}</ul>
-    {!inline && record && <Link className="text-link" to={"/cases/" + record.id}>Open Case Room <Icon name="arrow" size={15} /></Link>}
+    {!inline && record && hasCaseFile(record) && <Link className="text-link" to={"/cases/" + record.id}>Open Case Room <Icon name="arrow" size={15} /></Link>}
     {canDecide(approval, actor) ? <div className="approval-actions">
       <label>Comment <span className="muted">(optional)</span>
         <input maxLength={400} value={comment} onChange={event => setComment(event.target.value)} placeholder="Add a note to the timeline" />

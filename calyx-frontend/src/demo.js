@@ -80,6 +80,13 @@ export const canSeeCase = (record, actor) => Boolean(record && actor && (actor !
 export const canDecide = (approval, actor) => Boolean(approval && approval.status === "pending" &&
   (actor === approval.role || (approval.connected && actor === "admin")));
 
+export function hasCaseFile(record) {
+  return record.phase === "closed" || (
+    !["intake", "new", "clarify"].includes(record.phase) &&
+    ["Bug", "Feature", "Enhancement", "Configuration"].includes(record.type)
+  );
+}
+
 export function waitingLabel(record) {
   if (record.waitingText) return record.waitingText;
   if (record.waiting === "agent") return "Calyx is working";

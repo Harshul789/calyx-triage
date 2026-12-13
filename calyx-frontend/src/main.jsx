@@ -6,7 +6,7 @@ import { Account, Landing, WorkspaceSetup } from "./Entry.jsx";
 import { CaseRoom, Start, Workspace } from "./Cases.jsx";
 import { Approvals, Insights } from "./Review.jsx";
 import { AppHeader, Button, Empty, Router } from "./ui.jsx";
-import { canSeeCase, demoReducer, loadActor, loadDemo, saveActor, saveDemo } from "./demo.js";
+import { canSeeCase, demoReducer, hasCaseFile, loadActor, loadDemo, saveActor, saveDemo } from "./demo.js";
 import { connected, sendAction, useConnectedWorkspace } from "./connected.js";
 
 function currentLocation() {
@@ -95,6 +95,12 @@ function App() {
   else if (path === "/start") page = <Start key={actor} state={state} actor={actor} dispatch={dispatch} />;
   else if (path === "/approvals") page = <Approvals state={state} actor={actor} dispatch={dispatch} />;
   else if (path === "/insights") page = <Insights state={state} actor={actor} dispatch={dispatch} />;
+  else if (match?.[1] === "cases" && canSeeCase(record, actor) && !hasCaseFile(record)) {
+    page = <main id="main" className="app-width missing">
+      <Empty title="Case file pending">The case file opens after triage identifies work to track or the case closes.</Empty>
+      <Button to={"/workspace/" + record.id} variant="secondary">Open chat</Button>
+    </main>;
+  }
   else if (match && canSeeCase(record, actor)) {
     const Page = match[1] === "workspace" ? Workspace : CaseRoom;
     page = <Page key={actor + ":" + record.id} state={state} record={record} actor={actor} dispatch={dispatch} />;

@@ -208,14 +208,21 @@ button.text-link, button.subtle-link { background: transparent; border: 0; paddi
 .chat-header .eyebrow { margin: 0 0 7px; }
 .chat-header h1 + p { margin-top: 7px; font-size: .95rem; }
 .recent-chats .panel-title { padding: 16px; }
-.recent-chats .panel-title h2 { font-size: 1.35rem; }
-.recent-row { display: grid; min-width: 0; gap: 4px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
-.recent-row:last-child { border-bottom: 0; }
+.recent-chats .panel-title .button { width: 100%; }
+.history-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 9px; border-bottom: 1px solid var(--line); }
+.history-switch button { min-height: 32px; border: 0; border-radius: 999px; background: transparent; font-weight: 650; }
+.history-switch button:hover, .history-switch button[aria-pressed="true"] { background: var(--violet-soft); color: var(--violet); }
+.recent-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; border-bottom: 1px solid var(--line); }
+.recent-entry:last-child { border-bottom: 0; }
+.recent-row { display: grid; min-width: 0; gap: 4px; padding: 13px 16px; }
 .recent-row:hover, .recent-row[aria-current="page"] { background: #faf6ff; }
 .recent-row:focus-visible { outline-offset: -3px; }
 .recent-row > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .recent-row strong { font-size: .98rem; font-weight: 650; line-height: 1.23; overflow-wrap: anywhere; }
 .recent-row small { color: var(--muted); font-size: .8rem; }
+.remove-chat { margin: 8px 6px 0 0; }
+.remove-chat:hover { background: #fff2f4; color: #882a41; }
+.chat-removal { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 13px; border-top: 1px solid var(--line); font-size: .9rem; }
 .intake-body { padding: clamp(18px, 2.4vw, 30px); }
 .intake-body > p { max-width: 46ch; font-size: 1.08rem; color: var(--muted); line-height: 1.5; }
 .example-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
@@ -374,8 +381,9 @@ td small { display: block; color: var(--muted); margin-top: 4px; }
   .case-top .subtle-link { margin-bottom: 8px; }
   .workspace-grid, .case-grid, .approval-grid { grid-template-columns: 1fr; }
   .recent-list { display: grid; grid-auto-flow: column; grid-auto-columns: min(74%, 230px); overflow-x: auto; }
-  .recent-row { border-bottom: 0; border-right: 1px solid var(--line); padding: 10px 13px; }
-  .recent-row:last-child { border-right: 0; }
+  .recent-entry { border-bottom: 0; border-right: 1px solid var(--line); }
+  .recent-entry:last-child { border-right: 0; }
+  .recent-row { padding: 10px 13px; }
   .recent-chats .panel-title { padding: 12px 13px; }
   .messages { min-height: 200px; max-height: 55vh; }
   .message-avatar { flex-basis: 25px; width: 25px; height: 25px; }
