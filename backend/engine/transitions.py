@@ -1,4 +1,5 @@
 import json
+from backend.runtime.ownership import notify
 
 
 TARGETS = {
@@ -36,6 +37,7 @@ def transition(workflow, case_id, actor, playbook, target, reason):
             status = "closed" if target == "closed" else "active"
             db.execute("UPDATE cases SET phase=?,status=?,waiting_on=NULL WHERE id=?", (target, status, case_id))
             event = cases._event(db, case_id, "transition", actor, {"from": case["phase"], "to": target, "reason": reason})
+            notify(db, case_id, case["requester_id"], f"Case moved to {target.replace('_', ' ')}. {reason}")
             if status == "active":
                 workflow.enqueue(db, case_id, event)
     cases.render(case_id)

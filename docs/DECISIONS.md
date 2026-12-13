@@ -36,3 +36,8 @@
 
 - Versioned structured PRD sections and bound review to the latest version and its digest. Ticket creation depends on that approved version.
 - Shared cases require explicit stakeholder membership. Conflicting requirements wait for a Product Owner decision, which appends a superseding item and keeps the original in the case record.
+
+## Phase 6
+
+- Used the simulated clock for pending approval reminders and ticket blocker reminders. A timer sends a local notification and preserves the existing approval wait.
+- Added requester confirmation, rejected validation and reopening with the original case history. Ticket delivery readiness requires all generated tickets to be done.

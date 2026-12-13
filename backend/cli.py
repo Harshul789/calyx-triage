@@ -112,6 +112,15 @@ def main(argv=None):
     prd = commands.add_parser("prd")
     prd.add_argument("case_id")
     prd.add_argument("--diff", nargs=2, type=int)
+    ticket = commands.add_parser("ticket")
+    ticket.add_argument("id", type=int)
+    ticket.add_argument("status")
+    ticket.add_argument("--blocker", default="")
+    ticket.add_argument("--actor", default="engineer")
+    reopen = commands.add_parser("reopen")
+    reopen.add_argument("case_id")
+    reopen.add_argument("detail")
+    reopen.add_argument("--actor", default="requester-1")
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -189,6 +198,14 @@ def main(argv=None):
                 versions = product.versions(args.case_id)
                 if versions:
                     print(versions[-1]["markdown"], end="")
+        elif args.command in ("ticket", "reopen"):
+            from .runtime.ownership import reopen as reopen_case, update_ticket
+            from .runtime.workflow import Workflow
+
+            workflow = Workflow(Cases(settings))
+            result = (update_ticket(workflow, args.id, args.actor, args.status, args.blocker)
+                      if args.command == "ticket" else reopen_case(workflow, args.case_id, args.actor, args.detail))
+            print(json.dumps(result))
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1

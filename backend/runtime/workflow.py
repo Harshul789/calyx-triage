@@ -4,6 +4,7 @@ from time import time
 from uuid import uuid4
 
 from backend.memory.cases import encode, now
+from .ownership import fire_reminder, reminder
 
 
 FAULTS = {"llm", "tests", "slow_tool", "deploy"}
@@ -143,6 +144,7 @@ class Workflow:
             db.execute("UPDATE cases SET status='waiting', waiting_on='approval' WHERE id=?", (case_id,))
             self.cases._event(db, case_id, "approval_requested", actor,
                               {"approval_id": approval_id, "kind": tool, "required_role": role})
+            reminder(db, case_id, f"approval:{approval_id}")
         self.cases.render(case_id)
         return approval_id
 
@@ -226,6 +228,9 @@ class Workflow:
                 """, (value,)).fetchall():
                 db.execute("UPDATE followups SET status='fired' WHERE id=?", (row["id"],))
                 case_id = row["case_id"]
+                if fire_reminder(db, self.cases, row):
+                    fired.append(case_id)
+                    continue
                 if row["waiting_on"] == "timer":
                     db.execute("UPDATE cases SET status='active', waiting_on=NULL WHERE id=?", (case_id,))
                 event = self.cases._event(db, case_id, "timer_due", "engine",
