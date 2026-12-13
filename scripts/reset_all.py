@@ -20,7 +20,7 @@ def reset_platform(settings):
     store.initialise()
     with store.connect(write=True) as db:
         case_ids = [row["id"] for row in db.execute("SELECT id FROM cases")]
-        for table in ("queue", "approvals", "followups", "runs", "events", "messages", "case_items", "artifacts",
+        for table in ("queue", "approvals", "followups", "runs", "events", "messages", "case_items", "prs", "fix_attempts", "artifacts",
                       "cases", "runtime_settings"):
             db.execute(f"DELETE FROM {table}")
         db.execute("UPDATE clock SET current_time='2026-12-10T09:00:00+05:30'")

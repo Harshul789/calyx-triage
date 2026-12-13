@@ -34,6 +34,8 @@ def tools():
                                   item, record_item("open_question", "open"), check_item),
         "add_hypothesis": Tool("Record a hypothesis distinct from established facts.",
                                item, record_item("hypothesis", "proposed"), check_item),
+        "support_hypothesis": Tool("Record a supported hypothesis with the specific evidence and its source.",
+                                   item, record_item("hypothesis", "supported"), check_item),
         "record_decision": Tool("Record a proposed decision with provenance.",
                                 item, record_item("decision", "proposed"), check_item),
         "set_problem": Tool("Update the current one-paragraph understanding of the problem.",

@@ -91,6 +91,11 @@ def main(argv=None):
     fault.add_argument("name")
     fault.add_argument("--off", action="store_true")
     fault.add_argument("--actor", default="admin")
+    validation = commands.add_parser("validate")
+    validation.add_argument("case_id")
+    validation.add_argument("--actor", default="requester-1")
+    validation.add_argument("--reject", action="store_true")
+    validation.add_argument("--comment", default="")
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -135,7 +140,7 @@ def main(argv=None):
                 print(json.dumps(result, ensure_ascii=True, indent=2))
                 if result["status"] != "done":
                     return 1
-        elif args.command in ("advance", "approve", "retry", "fault"):
+        elif args.command in ("advance", "approve", "retry", "fault", "validate"):
             from .runtime.workflow import Workflow
 
             workflow = Workflow(Cases(settings))
@@ -145,6 +150,10 @@ def main(argv=None):
                 print(workflow.decide(args.id, args.actor, not args.reject, args.comment))
             elif args.command == "retry":
                 workflow.retry(args.case_id, args.actor)
+            elif args.command == "validate":
+                from .runtime.validation import confirm
+
+                print(json.dumps(confirm(workflow, args.case_id, args.actor, not args.reject, args.comment)))
             else:
                 workflow.set_fault(args.actor, args.name, not args.off)
     except (ValueError, RuntimeError, BudgetExceeded) as error:

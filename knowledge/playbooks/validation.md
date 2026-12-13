@@ -1,6 +1,6 @@
 ---
 name: validation
-tools: [record_fact, add_hypothesis, ask_user, send_update, propose_transition, schedule_followup, escalate]
+tools: [record_fact, call_app, check_reproduction, ask_user, send_update, propose_transition, escalate]
 transitions:
   closed: validation_passed
   bug_investigation: allowed

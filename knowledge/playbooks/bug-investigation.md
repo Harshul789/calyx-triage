@@ -1,6 +1,6 @@
 ---
 name: bug_investigation
-tools: [record_fact, add_hypothesis, ask_user, send_update, propose_transition, schedule_followup, escalate]
+tools: [record_fact, add_hypothesis, support_hypothesis, query_db, read_file, search_logs, search_code, git_history, call_app, ask_user, send_update, propose_transition, schedule_followup, escalate]
 transitions:
   fix_attempt: supported_hypothesis
   not_a_bug: allowed

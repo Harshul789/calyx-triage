@@ -81,3 +81,15 @@ CREATE TABLE IF NOT EXISTS followups (
     reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
 );
 CREATE TABLE IF NOT EXISTS runtime_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS fix_attempts (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), hypothesis TEXT NOT NULL,
+    branch TEXT, base_commit TEXT, test_commit TEXT, test_artifact INTEGER REFERENCES artifacts(id),
+    status TEXT NOT NULL DEFAULT 'editing', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prs (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id),
+    attempt_id INTEGER NOT NULL UNIQUE REFERENCES fix_attempts(id), title TEXT NOT NULL,
+    base_commit TEXT NOT NULL, commit_sha TEXT NOT NULL, diff_artifact INTEGER REFERENCES artifacts(id),
+    test_artifact INTEGER REFERENCES artifacts(id), status TEXT NOT NULL DEFAULT 'open'
+);

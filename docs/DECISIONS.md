@@ -25,3 +25,9 @@
 
 - Extended the existing allowlist gate with actor roles, action invariants and approval routing. Approval persists the original tool, arguments, phase and requester. The worker rechecks that action after the authorised decision.
 - Used a SQLite queue and leased single active runs per case. Expired leases are recovered with an audit event. Timers use the stored simulated clock, and the CLI can drive queued work without a persistent server.
+
+## Phase 4
+
+- Restricted investigation to registered sandbox sources, read-only bounded SQL, and allowlisted loopback GET requests. Test POST actions require a separate synthetic execution path because WhatsApp writes a delivery row.
+- Bound PR promotion to the tested commit and live base revision. Used a sandbox process supervisor to acknowledge restart and health checks. Deployment failure triggers a Git revert and restart of the reverted revision.
+- Ran trusted backend tests directly for static edits. Testing agent-edited Python requires an operator-configured isolated executable so candidate code cannot inherit access to the platform workspace or secrets.

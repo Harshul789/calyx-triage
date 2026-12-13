@@ -1,6 +1,6 @@
 ---
 name: not_a_bug
-tools: [record_fact, add_hypothesis, ask_user, send_update, propose_transition, schedule_followup, escalate]
+tools: [record_fact, read_file, ask_user, send_update, propose_transition, escalate]
 transitions:
   validation: allowed
 ---
