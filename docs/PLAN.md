@@ -50,13 +50,13 @@ The five mandatory scenarios are mapped in section 14.
 | Human-in-the-loop | Risky tools don't execute. They create an approval request and the case waits. |
 | LLM | **Gemini Flash only** (`gemini-flash-latest`, set in config) for every call, using native function calling. |
 | Cost | Every LLM call logged (tokens, $, latency, case, phase). Hard caps: **$5 global, $0.50 per case, 12 steps per run**. Optional replay cache for development. |
-| Stack | Python 3.11+, FastAPI, SQLite (WAL), `google-genai`, PyYAML, pytest. **Localhost only, no Docker, no third-party services.** Tickets, PRs and notifications are simulated inside the platform. |
+| Stack | Python 3.11+, FastAPI, SQLite (WAL), `google-genai`, PyYAML, pytest. The application binds to localhost and runs without Docker. Gemini is the only external service and receives synthetic demo data. Tickets, PRs and notifications are simulated inside the platform. |
 | Time | A **simulated clock** stored in the DB, advanced from the UI/CLI, so multi-day follow-ups can be demoed in minutes. |
 | Retrieval | SQLite FTS5 + index files. **No embeddings.** |
 | Production safety | The agent has **no write path** to the live sandbox. Code changes happen in git worktrees, are merged only after an Engineer approves, and config changes need Admin approval. |
-| Testing | Small machinery tests with a fake LLM (free) + **real Gemini runs on a development set of planted issues**. The remaining issues are **held out** for the interview. Every real run is saved and **automatically scored against the answer key** (the evaluation framework). |
+| Testing | Small machinery tests with a fake LLM (free) + **real Gemini runs on a development set of planted issues**. Separate sets cover rehearsal and the interview. Every real run is saved and **automatically scored against the answer key** (the evaluation framework). |
 | UI | React, 3–5 screens, designed later (Phase 10). |
-| Repo | `git init` now. Commit the sandbox and docs first. Track `evals/` including the answer key. |
+| Repo | Continue from the existing sandbox and documentation commits. Track evaluation sources including the answer key. Commit tested milestones and record each phase's decisions before moving on. |
 
 ---
 
@@ -397,7 +397,7 @@ These test the machinery, not the intelligence.
 | "We need AI to improve agent productivity" | S2 |
 | Two requesters giving contradictory requirements for report download | S4 |
 
-**Held out for the interview (not used for tuning):** CR-05, CR-06, CR-07, CR-08, CR-09, CR-10, CR-11, CR-13, phone masking, export request. Saying "these were never used during development" is the generalisation evidence.
+**Outside the development set:** CR-05, CR-06, CR-07, CR-08, CR-09, CR-10, CR-11, CR-13, phone masking, and the standalone export request. Before rehearsal, assign 2–3 cases to the rehearsal set in `evals/issues.yaml` and reserve the rest for the interview. Keep rehearsal results separate from interview-only results.
 
 **3. Evaluation framework (`evals/`).** Every real run is saved automatically: transcript, events, decisions, cost. `score.py` compares it with `evals/issues.yaml` (derived from the answer key) and scores:
 - classification correct (and whether the final one is correct after reclassification)
@@ -408,7 +408,7 @@ These test the machinery, not the intelligence.
 - steps, cost, latency
 - for PRDs: a judge rubric (problem clarity, measurable metrics, edge cases, acceptance criteria, no unsupported assumptions)
 
-The output is a results table in `evals/results/` and `docs/EVALS.md`, including the held-out runs done in rehearsal or the interview.
+The output is a results table in `evals/results/` and `docs/EVALS.md`, reporting development, rehearsal, and interview-only results separately.
 
 **4. End-to-end checks per phase.** Each phase below lists the real-run checks that mark it done.
 
@@ -433,7 +433,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 ### Phase 0: Repo and foundations
 - **Goal:** project skeleton and LLM plumbing with cost control.
 - **Build:**
-  - `git init`; first commits: sandbox, then docs. Fix `.gitignore` to track `evals/` and ignore `.runtime/`, `cases/`, `.env`.
+  - Reuse the existing repository and its sandbox and documentation commits. Verify that evaluation sources are tracked and `.runtime/`, `cases/`, and `.env` are ignored.
   - `backend/config.py`: reads `GOOGLE_API_KEY` from `.env`; model id `gemini-flash-latest`; price table; caps.
   - `schema.sql` + `store.py`.
   - LLM client (Gemini + fake + replay toggle); `llm_calls` logging; global/per-case caps.
@@ -462,12 +462,14 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 - **Build:**
   - `context_builder.py` with per-layer budgets
   - tool registry + executor (schema validation, retries)
+  - minimal intake policy: expose the explicit intake allowlist to Gemini and check that same allowlist again in the executor before running a tool. Deny unknown or out-of-phase requests and record the denial and its reason in the case timeline. Record allowed tool calls and results as well.
   - conversation and case tools
   - `constitution.md`, `playbooks/index.md`, `intake.md`, `product.md`
   - `cli.py chat`
 - **Tests:**
   - (fake LLM) run stops on `ask_user`
   - malformed args are corrected or escalated
+  - an allowed intake tool runs; an out-of-phase tool is refused and audited without running
   - step cap
   - context stays within budget
 - **Real runs:** S1 and S2 openers. Check that it asks relevant, non-redundant questions (≤ 3 per message), records facts with sources, and classifies with reasoning.
@@ -477,7 +479,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 - **Goal:** guardrailed autonomy and durable runs.
 - **Build:**
   - playbook frontmatter loader + `transitions.py`
-  - `policy.py` (roles, risk, approvals)
+  - extend the Phase 2 policy gate with role checks, risk checks, and approval requirements in `policy.py`
   - approvals table + CLI approve/reject
   - worker + queue + per-case locks
   - simulated clock + scheduler
@@ -502,7 +504,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
   - fixing tools
   - simulated PRs
   - `deploy.py` (merge → restart → health check → revert on failure)
-  - validation step
+  - basic validation after deploy: rerun the reproduction check, ask the requester to confirm, and close only after confirmation is recorded
   - escalation package
   - config-change path
   - not-a-bug path
@@ -523,7 +525,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 
 ### Phase 6: Ownership
 - **Goal:** the agent follows through after the ticket/PR.
-- **Build:** ticket tracking (simulated status changes via CLI), follow-ups and reminders on the clock, progress updates, notifications, validation and reopen flow.
+- **Build:** ticket tracking (simulated status changes via CLI), follow-ups and reminders on the clock, progress updates, notifications, and the reopen flow when validation fails or the requester reports that the issue persists.
 - **Tests:** advancing the clock fires a due follow-up; blocked ticket → reminder; "still broken" → reopen with history.
 - **Real runs:** advance 2 days on a waiting PRD approval (reminder sent); reject a fix at validation (reopens).
 - **Done when:** a case lives across simulated days with the follow-ups visible in the timeline.
@@ -562,7 +564,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 - **Goal:** measurable quality from real runs.
 - **Build:** run recorder (automatic since Phase 2, finalised here), `evals/issues.yaml`, `score.py`, PRD judge rubric, report generator → `docs/EVALS.md`.
 - **Tests:** scorer on a stored run gives the expected scores.
-- **Real runs:** re-run the full development set once and record the results. Do one rehearsal on 2–3 held-out issues and record them separately.
+- **Real runs:** rerun the full development set and record the results. Run the designated 2–3 rehearsal cases separately and keep the interview-only set untouched until the interview.
 - **Done when:** the report shows per-issue results, aggregate accuracy, average questions, policy violations (should be 0) and cost per case.
 
 ### Phase 10: UI (React), to be planned separately
