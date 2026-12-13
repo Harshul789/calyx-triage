@@ -1,0 +1,64 @@
+import argparse
+import json
+import sys
+
+from .config import Settings
+from .llm.client import Request
+from .llm.cost import Metered
+from .memory.store import BudgetExceeded, Store
+
+
+def model_client(settings, mode, fake=None):
+    from .llm.replay import Replay
+
+    if mode == "fake":
+        return fake
+    if mode == "replay":
+        return Replay(settings.runtime / "replay")
+    from .llm.gemini import Gemini
+
+    model = Gemini(settings.api_key, settings.model)
+    return Replay(settings.runtime / "replay", model) if mode == "record" else model
+
+
+def ping(settings, store, mode):
+    from .llm.fake import fake_ping
+
+    client = Metered(model_client(settings, mode, fake_ping()), store, settings)
+    schema = {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"]}
+    request = Request(
+        "Run a synthetic connectivity check. Call echo with the value ready.",
+        [{"role": "user", "text": "Check the synthetic model connection."}],
+        [{"name": "echo", "description": "Echo a test value.", "parameters": schema}],
+        max_output_tokens=settings.max_output_tokens, force_tool=True,
+    )
+    reply, cost, call_id = client.generate(request, phase="ping")
+    if len(reply.calls) != 1 or reply.calls[0].name != "echo" or reply.calls[0].args != {"value": "ready"}:
+        raise RuntimeError("The model did not return the expected echo tool call.")
+    print(json.dumps({"model": reply.model, "tool": "echo", "input_tokens": reply.input_tokens,
+                      "output_tokens": reply.output_tokens, "estimated_usd": cost / 1e9, "call_id": call_id}))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Triage OS local command line")
+    commands = parser.add_subparsers(dest="command", required=True)
+    ping_args = commands.add_parser("ping")
+    ping_args.add_argument("--mode", choices=("gemini", "fake", "record", "replay"), default="gemini")
+    commands.add_parser("cost")
+    args = parser.parse_args(argv)
+    settings = Settings.load()
+    store = Store(settings.db)
+    store.initialise()
+    try:
+        if args.command == "ping":
+            ping(settings, store, args.mode)
+        elif args.command == "cost":
+            print(json.dumps(store.cost(), indent=2))
+    except (ValueError, RuntimeError, BudgetExceeded) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,14 @@
+# USD per million tokens. Standard rates, including output thinking tokens.
+source: https://aistudio.google.com/docs/pricing#gemini-3.8-flash
+checked: "2026-12-13"
+models:
+  gemini-3.8-flash:
+    - through: "2026-12-31"
+      input: "0.75"
+      output: "3.75"
+    - input: "1.50"
+      output: "7.50"
+# Reservation and unknown-model fallback while the alias may move.
+reserve:
+  input: "5.00"
+  output: "25.00"
