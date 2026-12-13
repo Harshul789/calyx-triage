@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Flower } from "./Flower.jsx";
-import { PEOPLE, WORKSPACE, demoTime, money, person } from "./demo.js";
+import { PEOPLE, WORKSPACE, person } from "./demo.js";
 
 export const Router = createContext(null);
 export function useRouter() { return useContext(Router); }
@@ -39,7 +39,16 @@ export function Icon({ name, size = 17 }) {
   </svg>;
 }
 export function Brand() {
-  return <Link to="/" className="brand"><img src="/mark.svg" width="29" height="29" alt="" />Calyx</Link>;
+  return <Link to="/" className="brand"><span className="brand-mark"><Flower small stage={3} /></span>Calyx</Link>;
+}
+
+export function FloatingHeader({ children, navigationLabel, workspace = false }) {
+  const Bar = navigationLabel ? "nav" : "div";
+  return <header className="floating-header">
+    <Bar className={workspace ? "floating-bar workspace-bar" : "floating-bar"} aria-label={navigationLabel}>
+      {children}
+    </Bar>
+  </header>;
 }
 
 export function Button({ to, children, variant = "primary", className = "", ...props }) {
@@ -52,7 +61,7 @@ export function Badge({ children, tone = "neutral" }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
 export function Empty({ title, children }) {
-  return <div className="empty"><Flower small stage={1} /><h3>{title}</h3>{children && <p>{children}</p>}</div>;
+  return <div className="empty"><h3>{title}</h3>{children && <p>{children}</p>}</div>;
 }
 
 export function Modal({ title, children, close, className = "" }) {
@@ -73,33 +82,63 @@ export function Modal({ title, children, close, className = "" }) {
   </dialog>;
 }
 
-export function AppHeader({ state, actor, changeActor, dispatch }) {
+function AccountSwitcher({ actor, changeActor }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const trigger = useRef(null);
+  const current = person(actor);
+  function close() {
+    trigger.current.focus();
+    setOpen(false);
+  }
+  return <div className="account-switcher"
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}
+    onKeyDown={event => {
+      if (open && event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    }}>
+    <button type="button" className="account-trigger" ref={trigger}
+      aria-label={`Switch demo account. Current account: ${current.name}, ${current.role}`}
+      aria-expanded={open} aria-controls={id} onClick={event => {
+        event.currentTarget.focus();
+        setOpen(!open);
+      }}>
+      <span className="avatar" aria-hidden="true">{current.initials}</span>
+      <span className="account-trigger-name">{current.name} · {current.role}</span>
+      <Icon name="chevron" size={14} />
+    </button>
+    <div id={id} className="account-options" role="group" aria-label="Demo accounts" hidden={!open}>
+      {PEOPLE.map(profile => <button key={profile.id} type="button" className="account-option"
+        aria-pressed={profile.id === actor} onClick={() => {
+          changeActor(profile.id);
+          close();
+        }}>
+        <span className="avatar" aria-hidden="true">{profile.initials}</span>
+        <span><strong>{profile.name}</strong><small>{profile.role}</small></span>
+        {profile.id === actor && <Icon name="check" size={15} />}
+      </button>)}
+    </div>
+  </div>;
+}
+
+export function AppHeader({ state, actor, changeActor }) {
   const { pathname } = useRouter();
   const reviewCount = state.approvals.filter(item => item.status === "pending" && item.role === actor).length;
-  const spend = 194 + state.cases.reduce((total, record) => total + record.spend, 0);
   const active = pathname.startsWith("/approvals") ? "approvals" : pathname.startsWith("/insights") ? "insights" : "cases";
-  return <header className="app-header">
-    <div className="app-header-inner">
-      <div className="app-identity"><Brand /><span className="identity-divider" /><span>{WORKSPACE}</span></div>
-      <nav className="app-nav" aria-label="Workspace navigation">
-        {[["cases", "/start", "Cases"], ["approvals", "/approvals", "Approvals"], ["insights", "/insights", "Insights"]]
-          .map(([id, to, name]) => <Link key={id} to={to} aria-current={active === id ? "page" : undefined}>
-            {name}{id === "approvals" && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
-          </Link>)}
-      </nav>
-      <div className="app-controls">
-        <div className="clock-field"><small>Simulated time</small><strong>{demoTime(state.clock)} IST</strong></div>
-        {actor === "admin" && <Button variant="secondary" className="day-button"
-          onClick={() => dispatch({ type: "advance", actor })}>+1 day</Button>}
-        <div className="spend-field"><small>Demo spend</small><strong>{money(spend)} <span>/ $5</span></strong></div>
-        <label className="role-select"><span className="avatar">{person(actor).initials}</span>
-          <select aria-label="Demo role" value={actor} onChange={event => changeActor(event.target.value)}>
-            {PEOPLE.map(profile => <option key={profile.id} value={profile.id}>{profile.name} · {profile.role}</option>)}
-          </select>
-        </label>
-      </div>
-    </div>
-  </header>;
+  return <FloatingHeader workspace>
+    <div className="app-identity"><Brand /><span className="identity-divider" /><span>{WORKSPACE}</span></div>
+    <nav className="app-nav" aria-label="Workspace navigation">
+      {[["cases", "/start", "Cases"], ["approvals", "/approvals", "Approvals"], ["insights", "/insights", "Insights"]]
+        .map(([id, to, name]) => <Link key={id} to={to} aria-current={active === id ? "page" : undefined}>
+          {name}{id === "approvals" && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
+        </Link>)}
+    </nav>
+    <AccountSwitcher actor={actor} changeActor={changeActor} />
+  </FloatingHeader>;
 }
 
 export function Tabs({ items, active, change, label }) {

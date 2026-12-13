@@ -1,43 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Badge, Button, Empty, Icon, Link, Modal, Tabs, useRouter } from "./ui.jsx";
-import { Flower } from "./Flower.jsx";
-import { EXAMPLES, SYSTEM, canDecide, canSeeCase, demoTime, person, waitingLabel } from "./demo.js";
+import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
+import { EXAMPLES, canDecide, canSeeCase, demoTime, person, waitingLabel } from "./demo.js";
 
-export function SystemCard({ compact = false }) {
-  const [preview, setPreview] = useState(false);
-  return <>
-    <div className={"system-card " + (compact ? "compact" : "")}>
-      <span className="system-icon"><Icon name="system" size={22} /></span>
-      <div className="system-copy"><strong>{SYSTEM}</strong><p>Collections dashboard, payments, and borrower follow-ups.</p></div>
-      <Badge tone="green">Demo system</Badge>
-      <button type="button" className="text-link" onClick={() => setPreview(true)}>Open system <Icon name="external" size={14} /></button>
-    </div>
-    {preview && <Modal title={SYSTEM} close={() => setPreview(false)}>
-      <p className="muted">Synthetic system preview</p>
-      <div className="system-stats">
-        <div><span>Dashboard total</span><strong>₹64,750</strong></div>
-        <div><span>Payments ledger</span><strong>₹71,000</strong></div>
-      </div>
-      <p className="muted">Illustrative totals for Pune on 10 December 2026.</p>
-      <Button variant="secondary" className="wide" autoFocus onClick={() => setPreview(false)}>Back to workspace</Button>
-    </Modal>}
-  </>;
-}
-
-export function RecentCases({ state, actor, compact = false, active }) {
+function RecentChats({ state, actor, active }) {
   const rows = state.cases.filter(record => canSeeCase(record, actor))
-    .toSorted((a, b) => b.updated - a.updated).slice(0, compact ? 5 : 10);
-  return <div className={"recent-list " + (compact ? "compact" : "")}>
-    {rows.length ? rows.map(record => <Link to={"/cases/" + record.id} className={"recent-row " + (active === record.id ? "current" : "")} key={record.id}>
-      <div className="recent-main"><small>{record.id}</small><strong>{record.title}</strong>
-        {compact && <small>{waitingLabel(record)}</small>}
-      </div>
-      <div className="recent-meta"><Badge>{record.type}</Badge>
-        {!compact && <><Badge tone={record.phase === "closed" ? "green" : "violet"}>{record.stage}</Badge>
-          <span>{waitingLabel(record)}</span><time dateTime={new Date(record.updated).toISOString()}>{demoTime(record.updated)}</time></>}
-      </div>
-    </Link>) : <Empty title="No cases yet">Cases you start will appear here.</Empty>}
-  </div>;
+    .toSorted((a, b) => b.updated - a.updated).slice(0, 10);
+  return <aside className="panel recent-chats" aria-labelledby="recent-heading">
+    <div className="panel-title"><h2 id="recent-heading">Recent chats</h2>
+      {active && <Link to="/start" className="text-link">New chat</Link>}
+    </div>
+    {rows.length ? <nav className="recent-list" aria-label="Recent chats">
+      {rows.map(record => <Link to={"/workspace/" + record.id} className="recent-row"
+        aria-current={active === record.id ? "page" : undefined} key={record.id}>
+        <div><small>{record.id}</small><Badge tone={record.phase === "closed" ? "green" : "neutral"}>
+          {record.phase === "closed" ? "Closed" : record.type}
+        </Badge></div>
+        <strong>{record.title}</strong><small>{waitingLabel(record)}</small>
+      </Link>)}
+    </nav> : <Empty title="No chats yet">Chats you start will appear here.</Empty>}
+  </aside>;
 }
 
 export function Start({ state, actor, dispatch }) {
@@ -53,36 +34,34 @@ export function Start({ state, actor, dispatch }) {
     dispatch({ type: "start", actor, id, text, now: Date.now() });
     navigate("/workspace/" + id);
   }
-  return <main className="start-page app-width" id="main">
-    <div className="start-intro">
-      <Flower small stage={3} />
-      <h1>What’s going wrong?</h1>
-      <p>Describe what happened in your own words. Calyx will gather the details and guide the next step.</p>
-    </div>
-    <div className="start-content">
-      <section aria-labelledby="systems-heading"><h2 className="eyebrow" id="systems-heading">Connected system</h2><SystemCard /></section>
-      <form className="start-form" onSubmit={submit}>
-        <label className="sr-only" htmlFor="report">Describe the issue</label>
-        <textarea id="report" ref={prompt} rows={4} value={text} maxLength={1800} onChange={event => setText(event.target.value)}
-          placeholder="Describe what happened, what you expected, and an example if you have one…" />
-        <div><Button type="submit" disabled={!text.trim()}>Start <Icon name="arrow" /></Button></div>
-      </form>
-      <div className="example-chips" aria-label="Example reports">
-        {EXAMPLES.map(example => <button type="button" onClick={() => { setText(example.text); prompt.current.focus(); }}
-          key={example.id}>{example.label}</button>)}
+  return <main className="app-width workspace-page workspace-grid" id="main">
+    <RecentChats state={state} actor={actor} />
+    <section className="panel conversation intake-panel" aria-labelledby="start-title">
+      <header className="panel-title chat-header"><h1 id="start-title">New chat</h1></header>
+      <div className="intake-body">
+        <p>Describe what happened in your own words. Calyx will gather the details and guide the next step.</p>
+        <div className="example-chips" aria-label="Example reports">
+          {EXAMPLES.map(example => <button type="button" onClick={() => { setText(example.text); prompt.current.focus(); }}
+            key={example.id}>{example.label}</button>)}
+        </div>
       </div>
-    </div>
-    <section className="recent-section" aria-labelledby="recent-heading">
-      <div className="section-heading"><h2 id="recent-heading">Recent cases</h2></div>
-      <RecentCases state={state} actor={actor} />
+      <div className="chat-composer">
+        <form className="start-form" onSubmit={submit}>
+          <label className="sr-only" htmlFor="report">Describe the issue</label>
+          <textarea id="report" ref={prompt} rows={3} value={text} maxLength={1800} onChange={event => setText(event.target.value)}
+            aria-describedby="start-hint" placeholder="Describe what happened, what you expected, and an example if you have one…" />
+          <div><small id="start-hint">Type a report or select an example to start.</small>
+            <Button type="submit" disabled={!text.trim()}>Start <Icon name="arrow" /></Button></div>
+        </form>
+      </div>
     </section>
   </main>;
 }
 
-export function Conversation({ record, actor, dispatch, action, compact = false }) {
+export function Conversation({ record, actor, dispatch, action, workspace = false }) {
   const [reply, setReply] = useState("");
   const stream = useRef(null);
-  const previous = useRef(record.messages.length);
+  const previous = useRef(0);
   useEffect(() => {
     if (record.messages.length > previous.current) {
       stream.current?.scrollTo({ top: stream.current.scrollHeight, behavior: "instant" });
@@ -97,18 +76,22 @@ export function Conversation({ record, actor, dispatch, action, compact = false 
     dispatch({ type: "reply", actor, caseId: record.id, text: reply, now: Date.now() });
     setReply("");
   }
-  return <section className={"conversation panel " + (compact ? "room-conversation" : "")} aria-label="Case conversation">
-    <div className="panel-title"><div><h2>{compact ? "Conversation" : "Investigation chat"}</h2>
-      <p>{waitingLabel(record)}</p></div><Flower small stage={Math.min(record.events.length, 4)} /></div>
+  return <section className="conversation panel" aria-labelledby="conversation-heading">
+    <header className="panel-title chat-header">
+      <div>{workspace ? <><p className="eyebrow">Connected workspace</p>
+        <h1 id="conversation-heading">{record.title}</h1></> : <h2 id="conversation-heading">Conversation</h2>}
+        <p>{waitingLabel(record)}</p></div>
+      {workspace && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
+    </header>
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
-        <span className={"message-avatar " + entry.role}>{entry.role === "agent" ? <Flower small /> : person(record.owner).initials}</span>
+        <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : person(record.owner).initials}</span>
         <div className="message-body">
           <strong>{entry.role === "agent" ? "Calyx" : person(record.owner).name}</strong>
           <p>{entry.text}</p>
         </div>
       </article>)}
-      {record.waiting === "agent" && <div className="thinking" role="status"><span><Flower small stage={1} /></span>
+      {record.waiting === "agent" && <div className="thinking" role="status">
         {record.phase === "new" ? "Reading the report…" : "Checking the demo evidence…"}</div>}
     </div>
     {action && <div className="conversation-action">{action}</div>}
@@ -165,20 +148,10 @@ function CaseAction({ state, record, actor, dispatch }) {
 }
 
 export function Workspace({ state, record, actor, dispatch }) {
-  return <main className="app-width workspace-page" id="main">
-    <div className="case-top workspace-top">
-      <div><Link to="/start" className="subtle-link"><Icon name="back" /> Back to Start</Link>
-        <p className="eyebrow">{record.id} · {SYSTEM}</p><h1>Workspace chat</h1><p className="page-context">{record.title}</p></div>
-      <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>
-    </div>
-    <div className="workspace-grid">
-      <aside className="workspace-side">
-        <div className="side-block"><h2 className="eyebrow">Connected system</h2><SystemCard compact /></div>
-        <div className="side-block"><h2 className="eyebrow">Recent cases</h2><RecentCases state={state} actor={actor} active={record.id} compact /></div>
-      </aside>
-      <Conversation record={record} actor={actor} dispatch={dispatch}
-        action={<CaseAction state={state} record={record} actor={actor} dispatch={dispatch} />} />
-    </div>
+  return <main className="app-width workspace-page workspace-grid" id="main">
+    <RecentChats state={state} actor={actor} active={record.id} />
+    <Conversation workspace record={record} actor={actor} dispatch={dispatch}
+      action={<CaseAction state={state} record={record} actor={actor} dispatch={dispatch} />} />
   </main>;
 }
 
@@ -231,13 +204,12 @@ export function CaseRoom({ state, record, actor, dispatch }) {
     <div className="case-top">
       <div>
         <Link to="/start" className="subtle-link"><Icon name="back" /> Cases</Link>
-        <p className="eyebrow">{record.id} · {SYSTEM}</p>
+        <p className="eyebrow">{record.id}</p>
         <h1>{record.title}</h1>
         <div className="case-tags"><Badge>{record.type}</Badge><Badge tone="violet">{record.stage}</Badge><Badge>{waitingLabel(record)}</Badge></div>
       </div>
-      <div className="case-stage"><Flower small stage={Math.min(record.events.length, 4)} /><span>{record.stage}</span></div>
     </div>
-    <div className="case-grid"><Conversation compact record={record} actor={actor} dispatch={dispatch}
+    <div className="case-grid"><Conversation record={record} actor={actor} dispatch={dispatch}
       action={<CaseAction state={state} record={record} actor={actor} dispatch={dispatch} />} />
       <CaseDetails state={state} record={record} actor={actor} dispatch={dispatch} />
     </div>

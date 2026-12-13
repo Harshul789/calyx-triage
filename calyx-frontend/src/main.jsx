@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/commissioner";
 import "@fontsource-variable/crimson-pro";
 import "./styles.css";
-import { Account, Landing } from "./Entry.jsx";
+import { Account, Landing, WorkspaceSetup } from "./Entry.jsx";
 import { CaseRoom, Start, Workspace } from "./Cases.jsx";
 import { Approvals, Insights } from "./Review.jsx";
 import { AppHeader, Button, Empty, Router } from "./ui.jsx";
@@ -41,20 +40,21 @@ function App() {
   }, [state.cases]);
 
   const path = location.pathname.replace(/\/$/, "") || "/";
-  const isEntry = path === "/" || path === "/account";
+  const isEntry = path === "/" || path === "/account" || path === "/workspaces/new";
   useEffect(() => {
     if (!actor && !isEntry) navigate("/?workspace=1", { replace: true });
     document.title = path === "/" ? "Calyx · Lending operations" : "Calyx · Demo Workspace";
   }, [actor, isEntry, path, navigate]);
 
   function changeActor(id) { setActor(id); saveActor(id); }
-  function enter() {
-    changeActor("requester");
+  function enter(member) {
+    changeActor(member);
     navigate("/start");
   }
   const router = { ...location, pathname: path, navigate };
   if (path === "/") return <Router.Provider value={router}><Landing key={location.search} /></Router.Provider>;
   if (path === "/account") return <Router.Provider value={router}><Account enter={enter} /></Router.Provider>;
+  if (path === "/workspaces/new") return <Router.Provider value={router}><WorkspaceSetup /></Router.Provider>;
   if (!actor) return null;
 
   const match = path.match(/^\/(cases|workspace)\/(CLX-\d+)$/);
@@ -77,7 +77,7 @@ function App() {
 
   return <Router.Provider value={router}>
     <a className="skip-link" href="#main">Skip to content</a>
-    <AppHeader state={state} actor={actor} changeActor={changeActor} dispatch={dispatch} />
+    <AppHeader state={state} actor={actor} changeActor={changeActor} />
     {page}
   </Router.Provider>;
 }

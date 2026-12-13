@@ -1,16 +1,20 @@
 import React, { useState } from "react";
 import { Flower } from "./Flower.jsx";
-import { Brand, Button, Icon, Link, Modal, useRouter } from "./ui.jsx";
-import { WORKSPACE } from "./demo.js";
+import { Badge, Brand, Button, FloatingHeader, Icon, Link, Modal, useRouter } from "./ui.jsx";
+import { PEOPLE, SYSTEM, WORKSPACE } from "./demo.js";
 
 function WorkspacePicker({ close, proceed }) {
   return <Modal title="Choose your workspace" close={close}>
-    <p className="muted">Choose the lending operations workspace you want to enter.</p>
+    <p className="muted">Open the demo or preview how to add your own workspace.</p>
     <div className="workspace-option"><span className="system-icon"><Icon name="layers" size={22} /></span>
-      <div><strong>{WORKSPACE}</strong><p>Collections operations</p></div>
-      <span className="radio-selected" aria-label="Selected"><Icon name="check" size={14} /></span>
+      <div><strong>{WORKSPACE}</strong><p>{SYSTEM} · {PEOPLE.length} demo members</p>
+        <p>Demo preview at {window.location.host}</p></div>
+      <Badge tone="green">Available</Badge>
     </div>
-    <Button className="wide" autoFocus onClick={proceed}>Continue <Icon name="arrow" /></Button>
+    <div className="workspace-picker-actions">
+      <Button className="wide" autoFocus onClick={proceed}>Choose demo user <Icon name="arrow" /></Button>
+      <Button className="wide" variant="secondary" to="/workspaces/new">Add your own workspace</Button>
+    </div>
   </Modal>;
 }
 
@@ -29,16 +33,10 @@ export function Landing() {
   }
   return <div className="landing">
     <a className="skip-link" href="#main">Skip to content</a>
-    <header className="marketing-header">
-      <div className="content-width marketing-bar">
-        <Brand />
-        <nav aria-label="Landing navigation"><a href="#workflow">Workflow</a><a href="#customers">Customers</a></nav>
-        <div className="marketing-actions">
-          <Button variant="text" onClick={() => setPicker(true)}>Sign in</Button>
-          <Button onClick={() => setPicker(true)}>Request a demo</Button>
-        </div>
-      </div>
-    </header>
+    <FloatingHeader navigationLabel="Landing navigation">
+      <Brand />
+      <Button onClick={() => setPicker(true)}>Sign in</Button>
+    </FloatingHeader>
     <main id="main">
       <section className="hero content-width" aria-labelledby="hero-title">
         <div className="hero-copy">
@@ -46,7 +44,6 @@ export function Landing() {
           <p>Calyx is the AI-native operations platform for lending teams. Ingest plain-language complaints across servicing channels, separate bugs from feature requests, and drive every issue to verified closure.</p>
           <div className="hero-actions">
             <Button onClick={() => setPicker(true)}>Request a demo</Button>
-            <a className="button secondary" href="#workflow">Explore workflow</a>
           </div>
           <div className="outcomes">
             <div><strong>94.2%</strong><span>Auto-triage precision</span></div>
@@ -57,13 +54,7 @@ export function Landing() {
         </div>
         <div className="hero-visual"><Flower animate /></div>
       </section>
-      <section className="trust-band" id="customers" aria-label="Illustrative customers">
-        <div className="content-width trust-inner">
-          <span>Illustrative lending teams</span>
-          <strong>Meridian Lending</strong><strong>Northstar Credit</strong><strong>Harborline Financial</strong>
-          <strong>Crestview Capital</strong><strong>Oakridge Servicing</strong>
-        </div>
-      </section>
+      <div className="landing-divider" aria-hidden="true" />
       <section className="marketing-workflow content-width" id="workflow">
         <h2>From raw complaint<br /> to verified closure.</h2>
         <p>Give operations, compliance, and engineering a shared record of what happened and what needs to change.</p>
@@ -71,7 +62,6 @@ export function Landing() {
           <span className="workflow-icon"><Icon name={item.icon} size={24} /></span>
           <h3>{item.title}</h3><p>{item.text}</p>
         </article>)}</div>
-        <Button onClick={() => setPicker(true)}>Request a demo <Icon name="arrow" /></Button>
       </section>
     </main>
     <footer className="marketing-footer"><div className="content-width"><Brand /><span>Standalone demo for lending operations</span></div></footer>
@@ -79,29 +69,55 @@ export function Landing() {
   </div>;
 }
 
-export function Account({ enter }) {
-  const { search } = useRouter();
-  const signup = new URLSearchParams(search).get("mode") === "signup";
-  const formTitle = signup ? "Create your account." : "Welcome back to Calyx.";
+function AccountLayout({ children }) {
   return <main className="account">
-    <header className="account-header content-width">
-      <Brand /><Link to="/?workspace=1" className="subtle-link"><Icon name="back" /> Change workspace</Link>
-    </header>
+    <FloatingHeader navigationLabel="Account navigation">
+      <Brand /><Button to="/?workspace=1" variant="secondary"><Icon name="back" /> Change workspace</Button>
+    </FloatingHeader>
     <section className="account-layout">
       <div className="account-aside">
-        <Flower small stage={4} /><p>{WORKSPACE}</p>
         <h2>A shared record for every borrower issue.</h2>
         <span>Follow a synthetic collections case from the first report through review and validation.</span>
       </div>
-      <div className="account-card">
-        <p className="eyebrow">{WORKSPACE}</p><h1>{formTitle}</h1>
-        <p className="muted">Continue with the demo profile to explore this workspace.</p>
-        <nav className="account-tabs" aria-label="Account options">
-          <Link to="/account" className={!signup ? "selected" : ""} aria-current={!signup ? "page" : undefined}>Sign in</Link>
-          <Link to="/account?mode=signup" className={signup ? "selected" : ""} aria-current={signup ? "page" : undefined}>Create account</Link>
-        </nav>
-        <Button className="wide" onClick={enter}>{signup ? "Create demo account" : "Sign in to workspace"} <Icon name="arrow" /></Button>
-      </div>
+      <div className="account-card">{children}</div>
     </section>
   </main>;
+}
+
+export function Account({ enter }) {
+  const [member, setMember] = useState("requester");
+  return <AccountLayout>
+    <h1>Sign in to {WORKSPACE}</h1>
+    <p className="muted">Choose a demo member to see the workspace from their role.</p>
+    <form className="account-form" onSubmit={event => {
+      event.preventDefault();
+      enter(member);
+    }}>
+      <fieldset className="demo-members">
+        <legend>Workspace members</legend>
+        {PEOPLE.map(profile => <label className="demo-member" key={profile.id}>
+          <input type="radio" name="demo-member" value={profile.id}
+            checked={member === profile.id} onChange={() => setMember(profile.id)} />
+          <span className="avatar" aria-hidden="true">{profile.initials}</span>
+          <strong>{profile.name}</strong>
+          <span className="muted">{profile.role}</span>
+        </label>)}
+      </fieldset>
+      <Button className="wide" type="submit">Enter demo workspace <Icon name="arrow" /></Button>
+    </form>
+  </AccountLayout>;
+}
+
+export function WorkspaceSetup() {
+  return <AccountLayout>
+    <Badge tone="amber">In development</Badge>
+    <h1>Add your own workspace</h1>
+    <p className="muted">Preview the details you’ll provide when workspace setup is available. Sample details stay on this page.</p>
+    <div className="account-form workspace-setup">
+      <label>Workspace name <input type="text" placeholder="Example Lending" /></label>
+      <label>Local app URL <input type="url" placeholder="http://localhost:8100" /></label>
+      <p className="muted">Include the port your app runs on. Workspace admins will be able to invite members and assign roles after setup.</p>
+      <Button className="wide" to="/account">Try the demo workspace <Icon name="arrow" /></Button>
+    </div>
+  </AccountLayout>;
 }

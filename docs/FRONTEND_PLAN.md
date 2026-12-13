@@ -4,34 +4,35 @@ Build a standalone Calyx demo from the supplied [HTML references](../frontend-in
 
 ## Agreed user flow
 
-**Landing → Workspace picker → Sign in or Create account → Start → Full-page Workspace chat → Case Room**
+**Landing → Workspace picker → Choose a demo member → Start → Full-page Workspace chat → Case Room**
 
-- **Request a demo** and **Sign in** on the landing page open the workspace picker. **Explore workflow** scrolls to the landing page’s workflow section.
-- The picker is a small dialog with **Demo Workspace** preselected and one **Continue** button. Continue opens the account screen. Sign in and Create account are alternate routes into the selected workspace.
-- **Start** is where the user chooses the system to investigate. The demo has one system, **Collections Ops Console**. The user enters a report or chooses an example, then clicks **Start**.
-- Clicking **Start** creates one demo case and opens the full-page Workspace chat with the report as the first message. **Open in Case Room** opens that same case with the conversation and case details intact. Recent cases can open the Case Room directly.
+- **Sign in** in the landing navbar and **Request a demo** in the hero both open the workspace picker.
+- The picker shows **Demo Workspace**, its preview address, and the member count. **Choose demo user** opens the demo member list. **Add your own workspace** opens an in-development preview for entering a workspace name and local app URL.
+- The demo member list shows each member’s name and role. **Enter demo workspace** opens Start with the selected identity. For production, workspace admins invite members and assign roles through workspace settings. Each membership links one user and one workspace with that user’s role.
+- The demo is preconfigured for **Collections Ops Console**. The user enters a report or chooses an example, then clicks **Start**. The Recent chats list opens saved conversations directly.
+- Clicking **Start** creates one demo case and opens the full-page Workspace chat with the report as the first message. **Open in Case Room** opens that same case with the conversation and case details intact.
 - **Approvals** and **Insights** are available from the app header. Approval cards link back to the specific case.
 
 ## Phase 1 — Standalone project and shared design
 
 - Create a separate `calyx-frontend/` project with its own dev server and build output. Use browser-local demo fixtures and a shared state store for the current workspace, role, cases, approvals, reminders, simulated time, and usage.
-- Carry over the editorial design language from the references. Use light surfaces, dark ink, a single violet accent, serif headlines, sans-serif body text, and pill-shaped primary actions. Use the same components across screens for controls, status labels, navigation, and empty states.
-- Set up routes for the landing, account entry, Start, Workspace chat, Case Room, Approvals, and Insights. Workspace and Case Room routes identify the case by ID. The header shows the role switcher, simulated time, spend, and pending approval count.
+- Carry over the editorial design language from the references. Use light surfaces, dark ink, a single violet accent, Crimson Pro across all screens, and pill-shaped primary actions. Use the same components across screens for controls, status labels, navigation, and empty states.
+- Set up routes for the landing, account entry, Start, Workspace chat, Case Room, Approvals, and Insights. Workspace and Case Room routes identify the case by ID. The workspace header centers Cases, Approvals, and Insights and includes the demo account switcher and pending approval count. The simulated clock and spend are available in Insights.
 
 **Done when** the standalone project runs and builds independently, routes support browser back and forward, and the app shell is usable on desktop and mobile.
 
-## Phase 2 — Landing, animated bloom, and demo entry
+## Phase 2 — Landing and demo entry
 
-- Build the landing page around the reference hero, workflow section, and demo entry. Sample customer names and figures are demo content.
-- Model the hero flower in Three.js with cupped petals, a triangulated surface mesh, a violet core, visible stamens, and a curved stem. Use a three-quarter view. Stagger each petal’s opening around its base and use an elastic ease for a slight overshoot and settle.
-- Play the bloom once on landing entry. Show the fully open pose for reduced-motion users and serve a local still of the same model when WebGL is unavailable. Check framing on narrow screens so the flower and headline fit together.
-- Build the workspace picker and the mock sign-in and sign-up states in the same visual language. Show the selected workspace and a way to change it. Both buttons open Start with the demo requester profile in one click.
+- Use a floating, translucent navbar that stays at the top during scroll. Show the Calyx brand and **Sign in**.
+- Keep **Request a demo** as the hero’s single action. Use a tinted divider between the hero and workflow sections in place of the illustrative customer strip. Label the hero figures as demo metrics.
+- Keep the current Three.js bloom and its local still for browsers without WebGL. Check framing on narrow screens so the flower and headline fit together.
+- Build the workspace picker, demo sign-in with member selection, and custom workspace setup preview in the same visual language.
 
-**Done when** both landing entry buttons reach Start through the agreed flow, keyboard users can open and dismiss the picker and continue, and the flower visibly blooms with a static reduced-motion state.
+**Done when** both landing entry buttons reach Start through the agreed flow, keyboard users can open and dismiss the picker and continue, and the flower loads locally.
 
 ## Phase 3 — Start and full-page Workspace chat
 
-- Build the connected-system card, report composer, example chips, and recent cases list. Chips fill the composer so the user can review the text before submitting.
+- Build the report composer, example chips, and Recent chats list. Chips fill the composer so the user can review the text before submitting.
 - On submission, create a case ID, save the report, and navigate to the full-page Workspace. Use scripted demo replies and progress for the sample scenarios. Free-form reports use a generic clarification flow.
 - Keep the conversation and case status in the shared demo store. Add a clear action to open the case details. Support revisiting a case after refresh and avoid creating duplicate cases from a repeated click.
 
@@ -39,7 +40,7 @@ Build a standalone Calyx demo from the supplied [HTML references](../frontend-in
 
 ## Phase 4 — Case Room and Approvals
 
-- Build the Case Room with conversation, action cards, and four detail tabs: **Overview**, **Evidence**, **Resolution**, and **Timeline**. Use the small flower as a stage indicator alongside a text label.
+- Build the Case Room with conversation, action cards, and four detail tabs: **Overview**, **Evidence**, **Resolution**, and **Timeline**. Show the current stage as a text badge.
 - Build **Waiting on me**, **All open**, and **Reminders** views. Each approval shows its case, proposed change, required role, and optional comment field before an approve or reject action.
 - Drive the Case Room and Approvals from the same records. A decision updates the case status, timeline, and header count. The role switcher exposes the appropriate demo actions for each role.
 
@@ -54,8 +55,8 @@ Build a standalone Calyx demo from the supplied [HTML references](../frontend-in
 
 ## Phase 6 — Walkthrough and final checks
 
-- Walk through both account-entry routes, Start to chat, chat to Case Room, approval and rejection, Insights, and reset. Check direct case links, invalid case IDs, empty states, and refresh behavior.
-- Check keyboard navigation, visible focus, dialog focus and dismissal, mobile layout, and normal and reduced-motion bloom behavior.
+- Walk through the workspace setup preview, demo member selection, Start to chat, chat to Case Room, approval and rejection, Insights, and reset. Check direct case links, invalid case IDs, empty states, and refresh behavior.
+- Check keyboard navigation, visible focus, dialog focus and dismissal, the sticky navbar, mobile layout, and local loading of the flower.
 - Verify the browser issues no requests to the existing platform backend. Document how to run the standalone preview, which sample scenarios it contains, and how to reset it.
 
 **Done when** the standalone build passes the walkthrough with local data and is ready for design review in a browser.

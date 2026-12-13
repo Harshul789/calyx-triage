@@ -122,6 +122,8 @@ function Controls({ state, actor, dispatch }) {
     <Metrics entries={[[demoTime(state.clock), "Simulated date"], [state.reminders.length, "Reminders created"]]} />
     <section className="panel insight-card"><div className="panel-title"><div><h2>Demo controls</h2>
       <p>Rehearse how the workspace behaves when an operation fails.</p></div></div>
+      <div className="control-row"><div><strong>Advance the demo clock</strong><p>Move forward one day to generate any due reminders.</p></div>
+        <Button variant="secondary" onClick={() => dispatch({ type: "advance", actor })}>+1 day</Button></div>
       {[
         ["slow", "Slow the agent response", "Adds a short delay to scripted investigations."],
         ["test", "Fail the next regression check", "The next bug investigation stops before an approval is requested."],
