@@ -51,3 +51,8 @@
 
 - Exposed the durable queue and audit over a localhost FastAPI API. Case visibility is checked for every case-scoped route, including events and artifacts. The selectable header identity is a demo control.
 - Kept sandbox rebuild separate from the HTTP platform reset to avoid deleting an active application checkout.
+
+## Phase 9
+
+- Scored persisted case evidence using explicit criteria for classification, matching indicators and resolution events. Keyword indicators are advisory. Correct intake classification alone does not count as a completed resolution.
+- Segregated development, rehearsal and interview issues. Captured full traces and generated scores under the ignored evaluator runtime. The agent receives no access to the issue manifest or answer key.

@@ -1,0 +1,85 @@
+S1:
+  split: development
+  classifications: ["bug"]
+  indicators: ["ist","utc","timezone"]
+  evidence_events: ["ready_for_review","validation_passed"]
+S2:
+  split: development
+  classifications: ["feature","enhancement"]
+  indicators: ["workflow","productivity"]
+  evidence_events: ["approved","tickets_created"]
+S3:
+  split: development
+  classifications: ["bug","not_a_bug"]
+  indicators: ["callback","19:00","21:00"]
+  evidence_events: ["classified","validation_passed"]
+S4:
+  split: development
+  classifications: ["feature","enhancement"]
+  indicators: ["conflict","requirement"]
+  evidence_events: ["requirement_conflict","conflict_resolved"]
+S5:
+  split: development
+  classifications: ["bug"]
+  indicators: ["reversal","payment"]
+  evidence_events: ["fix_failed","tests_passed"]
+CR-04:
+  split: development
+  classifications: ["configuration"]
+  indicators: ["template","132001"]
+  evidence_events: ["approved","validation_passed"]
+CR-12:
+  split: development
+  classifications: ["bug","enhancement"]
+  indicators: ["contrast","button"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-07:
+  split: rehearsal
+  classifications: ["bug"]
+  indicators: ["sort","talk time"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-11:
+  split: rehearsal
+  classifications: ["bug"]
+  indicators: ["currency","format"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-05:
+  split: interview
+  classifications: ["bug"]
+  indicators: ["outstanding","efficiency"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-06:
+  split: interview
+  classifications: ["bug"]
+  indicators: ["pagination","offset"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-08:
+  split: interview
+  classifications: ["bug"]
+  indicators: ["branch","kpi"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-09:
+  split: interview
+  classifications: ["bug"]
+  indicators: ["unassigned","agent"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-10:
+  split: interview
+  classifications: ["bug"]
+  indicators: ["dnd","loop"]
+  evidence_events: ["ready_for_review","validation_passed"]
+CR-13:
+  split: interview
+  classifications: ["enhancement","bug"]
+  indicators: ["padding","tile"]
+  evidence_events: ["ready_for_review","validation_passed"]
+MASK:
+  split: interview
+  classifications: ["not_a_bug"]
+  indicators: ["privacy","masked"]
+  evidence_events: ["validation_passed"]
+EXPORT:
+  split: interview
+  classifications: ["feature"]
+  indicators: ["download","export"]
+  evidence_events: ["approved","tickets_created"]

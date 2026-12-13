@@ -338,6 +338,14 @@ def create_app(settings=None, model_factory=None):
         role(actor, ("product_owner", "engineer"))
         return query("SELECT * FROM llm_calls ORDER BY id DESC LIMIT 100")
 
+    @app.get("/api/evaluations")
+    def evaluations(actor: Actor):
+        role(actor, ("product_owner", "engineer"))
+        path = settings.runtime / "evals" / "summary.json"
+        if not path.is_file():
+            return {"evaluated_cases": 0, "correct_classifications": 0, "completed_resolution_paths": 0}
+        return json.loads(path.read_text(encoding="utf-8"))
+
     @app.get("/api/lessons")
     def lessons(actor: Actor):
         current = role(actor)
