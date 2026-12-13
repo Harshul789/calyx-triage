@@ -23,7 +23,7 @@ def tools(settings, workflow, playbook):
                                      "after": STRING, "new_file": {"type": "boolean"}},
                                     ["attempt", "relative", "before", "after"]),
                           wire(fixes.edit)),
-        "run_tests": Tool("Run tests against the current edit using the operator-configured sandbox test runner.",
+        "run_tests": Tool("After editing the specified attempt, run its sandbox tests. A passing result includes the tested commit to use for review.",
                           arguments({"attempt": ID}), wire(fixes.tests)),
         "open_pr": Tool("Open a local PR for the exact tested commit and save the diff and test report.",
                         arguments({"attempt": ID, "title": TEXT}), wire(fixes.open_pr)),

@@ -84,7 +84,10 @@ class Fixes:
                 if not executable.is_absolute() or not executable.is_file() or executable.suffix.lower() in (".ps1", ".cmd", ".bat"):
                     raise ValueError("Configure TRIAGE_ISOLATED_TEST_RUNNER as the absolute path of a trusted executable.")
                 return [str(executable), str(root)]
-        return [sys.executable, "-m", "pytest", "-q", "--basetemp", str(root / ".pytest_cache" / "triage")]
+        # Pytest requires the parent of an explicit --basetemp to exist before fixtures run.
+        cache = root / ".pytest_cache"
+        cache.mkdir(exist_ok=True)
+        return [sys.executable, "-m", "pytest", "-q", "--basetemp", str(cache / "triage")]
 
     def tests(self, case_id, attempt):
         with self.cases.connect() as db:

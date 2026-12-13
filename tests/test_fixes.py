@@ -20,7 +20,7 @@ def product(setup):
     (root / "tests").mkdir()
     (root / "app/static/styles.css").write_text("button { color: white; }", encoding="utf-8")
     (root / "app/main.py").write_text("value = 1\n", encoding="utf-8")
-    (root / "tests/test_smoke.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (root / "tests/test_smoke.py").write_text("def test_ok(tmp_path):\n    assert tmp_path.is_dir()\n", encoding="utf-8")
     (root / ".gitignore").write_text("/data/\n.pytest_cache/\n__pycache__/\n", encoding="utf-8")
     with sqlite3.connect(root / "data/collections.db") as db:
         db.executescript("CREATE TABLE payments (amount INTEGER); INSERT INTO payments VALUES (20);")
