@@ -13,11 +13,11 @@ class Settings:
     root: Path
     api_key: str | None = field(repr=False)
     model: str = "gemini-flash-latest"
-    global_cap_usd: str = "5"
-    case_cap_usd: str = "0.50"
+    global_cap_usd: str | None = None
+    case_cap_usd: str | None = None
     max_steps: int | None = None
-    max_output_tokens: int = 1536
-    context_tokens: int = 12_000
+    max_output_tokens: int | None = None
+    context_tokens: int | None = None  # Optional serialized request budget in UTF-8 bytes.
 
     @classmethod
     def load(cls, root=ROOT):
@@ -33,7 +33,10 @@ class Settings:
         max_steps = int(step_limit) if step_limit else None
         if max_steps is not None and max_steps < 1:
             raise ValueError("TRIAGE_DEMO_MAX_STEPS must be a positive integer.")
-        return cls(root, key, model=model, max_steps=max_steps)
+        global_cap = os.environ.get("TRIAGE_GLOBAL_CAP_USD", "").strip() or None
+        case_cap = os.environ.get("TRIAGE_CASE_CAP_USD", "").strip() or None
+        return cls(root, key, model=model, max_steps=max_steps, global_cap_usd=global_cap,
+                   case_cap_usd=case_cap, max_output_tokens=1536 if global_cap or case_cap else None)
 
     @property
     def runtime(self):

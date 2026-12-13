@@ -40,7 +40,8 @@ class Store:
                        COALESCE(SUM(CASE WHEN case_id = ? THEN cost_nanos + reserved_nanos END), 0)
                 FROM llm_calls
                 """, (case_id,)).fetchone()
-            if amount and (total + amount > global_cap or (case_id and case_total + amount > case_cap)):
+            if amount and ((global_cap is not None and total + amount > global_cap)
+                           or (case_id and case_cap is not None and case_total + amount > case_cap)):
                 raise BudgetExceeded("The next Gemini call would exceed a configured spend cap.")
             cursor = db.execute("""
                 INSERT INTO llm_calls (run_id, case_id, phase, model, reserved_nanos, status, created_at)

@@ -61,10 +61,11 @@ function Quality({ state }) {
 
 function Spend({ state }) {
   const used = state.metrics.cost_nanos / 1e6;
-  const budget = Number(state.metrics.global_cap_usd) * 1000;
+  const budget = state.metrics.global_cap_usd == null ? null : Number(state.metrics.global_cap_usd) * 1000;
+  const entries = [[money(used), "Recorded model spend"]];
+  if (budget !== null) entries.push([money(budget), "Workspace budget"], [money(Math.max(0, budget - used)), "Remaining"]);
   return <>
-    <Metrics entries={[[money(used), "Recorded model spend"],
-      [money(budget), "Workspace budget"], [money(Math.max(0, budget - used)), "Remaining"]]} />
+    <Metrics entries={entries} />
     <section className="panel insight-card"><div className="panel-title"><div><h2>Cost per case</h2>
       <p>Model usage recorded by Triage OS</p></div></div>
       <div className="table-wrap"><table><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Usage</th></tr></thead>

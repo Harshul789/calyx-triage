@@ -32,7 +32,7 @@ class Request:
     system: str
     messages: list[dict]
     tools: list[dict]
-    max_output_tokens: int
+    max_output_tokens: int | None
     exchanges: list[Exchange] = field(default_factory=list)
     force_tool: bool = False
 

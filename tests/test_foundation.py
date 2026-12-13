@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from backend.config import ROOT, Settings
-from backend.llm.client import Request
+from backend.llm.client import Reply, Request
 from backend.llm.cost import Metered, token_cost
 from backend.llm.fake import fake_ping
 from backend.llm.replay import Replay
@@ -44,3 +44,22 @@ def test_fake_call_is_recorded_free_and_can_replay(tmp_path):
     assert response.replayed and charge == 0
     with store.connect() as conn:
         assert conn.execute("SELECT replayed FROM llm_calls WHERE id=?", (call_id,)).fetchone()[0] == 1
+
+
+def test_uncapped_call_still_records_actual_usage(tmp_path):
+    class Provider:
+        billable = True
+
+        def generate(self, request):
+            assert request.max_output_tokens is None
+            return Reply("gemini", input_tokens=100, output_tokens=20)
+
+    store = Store(tmp_path / "triage.db")
+    store.initialise()
+    settings = Settings(ROOT, None)
+    _, charge, _ = Metered(Provider(), store, settings).generate(
+        Request("", [], [], None), phase="intake"
+    )
+    assert charge > 0
+    assert store.cost()["cost_nanos"] == charge
+    assert store.cost()["reserved_nanos"] == 0
