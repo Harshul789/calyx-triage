@@ -14,7 +14,7 @@ def size(text):
     return len(text.encode("utf-8"))
 
 
-def build_request(settings, cases, case_id, playbook, registry, exchanges, *, system=None, messages=None):
+def build_request(settings, cases, case_id, playbook, registry, exchanges, *, system=None, messages=None, trigger=None):
     if system is None:
         layers = (
             ("Constitution", read_knowledge(settings, "constitution.md"), 1000),
@@ -27,10 +27,15 @@ def build_request(settings, cases, case_id, playbook, registry, exchanges, *, sy
             if size(body) > limit:
                 raise ContextLimit(f"{heading} exceeds its prompt budget.")
         system = "\n\n".join(f"## {heading}\n{body}" for heading, body, _ in layers)
+        if trigger and trigger["event_type"] != "message":
+            detail = json.dumps(trigger["payload"], ensure_ascii=False)
+            system += "\n\n## Engine event\n" + trigger["event_type"] + " " + detail[:700]
     if messages is None:
         messages = cases.recent_messages(case_id)
         while len(messages) > 1 and sum(size(msg["text"]) for msg in messages) > 3000:
             messages.pop(0)
+        if not messages:
+            messages = [{"role": "user", "text": "Continue processing the recorded case event."}]
     declarations = [registry[name].declaration(name) for name in playbook.tools if name in registry]
     request = Request(system, messages, declarations, settings.max_output_tokens, list(exchanges))
     if size(json.dumps(request_data(request), ensure_ascii=False)) > settings.context_tokens:

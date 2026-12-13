@@ -73,6 +73,24 @@ def main(argv=None):
     chat.add_argument("--mode", choices=("gemini", "record", "replay"), default="gemini")
     timeline = commands.add_parser("timeline")
     timeline.add_argument("case_id")
+    advance = commands.add_parser("advance")
+    advance.add_argument("hours", type=int)
+    advance.add_argument("--actor", default="admin")
+    approval = commands.add_parser("approve")
+    approval.add_argument("id", type=int)
+    approval.add_argument("--actor", required=True)
+    approval.add_argument("--reject", action="store_true")
+    approval.add_argument("--comment", default="")
+    work = commands.add_parser("work")
+    work.add_argument("--case", dest="case_id")
+    work.add_argument("--limit", type=int, default=1)
+    retry = commands.add_parser("retry")
+    retry.add_argument("case_id")
+    retry.add_argument("--actor", default="requester-1")
+    fault = commands.add_parser("fault")
+    fault.add_argument("name")
+    fault.add_argument("--off", action="store_true")
+    fault.add_argument("--actor", default="admin")
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -99,16 +117,36 @@ def main(argv=None):
             print(Cases(settings).add_artifact(args.case_id, args.path.read_text(encoding="utf-8")))
         elif args.command == "timeline":
             print(json.dumps(Cases(settings).timeline(args.case_id), ensure_ascii=True, indent=2))
-        elif args.command == "chat":
-            from .engine.loop import intake
+        elif args.command in ("chat", "work"):
+            from .engine.loop import work_one
+            from .runtime.workflow import Workflow
 
-            model = Metered(model_client(settings, args.mode), store, settings)
+            model = Metered(model_client(settings, getattr(args, "mode", "gemini")), store, settings)
             initialise_knowledge(settings)
             cases = Cases(settings)
-            case_id = args.case_id or cases.create(args.title or args.text[:100], args.requester)
-            result = intake(settings, cases, model, case_id, args.text)
-            print(json.dumps(result, ensure_ascii=True, indent=2))
-            return int(result["status"] != "done")
+            case_id = args.case_id
+            if args.command == "chat":
+                case_id = case_id or cases.create(args.title or args.text[:100], args.requester)
+                Workflow(cases).submit(case_id, args.text, args.requester)
+            for _ in range(min(30, max(1, getattr(args, "limit", 1)))):
+                result = work_one(settings, cases, model, case_id)
+                if not result:
+                    break
+                print(json.dumps(result, ensure_ascii=True, indent=2))
+                if result["status"] != "done":
+                    return 1
+        elif args.command in ("advance", "approve", "retry", "fault"):
+            from .runtime.workflow import Workflow
+
+            workflow = Workflow(Cases(settings))
+            if args.command == "advance":
+                print(json.dumps(workflow.advance(args.actor, args.hours)))
+            elif args.command == "approve":
+                print(workflow.decide(args.id, args.actor, not args.reject, args.comment))
+            elif args.command == "retry":
+                workflow.retry(args.case_id, args.actor)
+            else:
+                workflow.set_fault(args.actor, args.name, not args.off)
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1

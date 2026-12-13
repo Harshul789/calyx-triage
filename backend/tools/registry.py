@@ -11,6 +11,8 @@ class Tool:
     risk: str = "low"
     allowed_roles: tuple[str, ...] = ("requester", "product_owner", "engineer", "admin")
     needs_approval: bool = False
+    approval_role: str = "engineer"
+    invariant: Callable | None = None
     idempotent: bool = False
     ends_run: bool = False
 

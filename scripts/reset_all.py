@@ -20,8 +20,10 @@ def reset_platform(settings):
     store.initialise()
     with store.connect(write=True) as db:
         case_ids = [row["id"] for row in db.execute("SELECT id FROM cases")]
-        for table in ("runs", "events", "messages", "case_items", "artifacts", "cases"):
+        for table in ("queue", "approvals", "followups", "runs", "events", "messages", "case_items", "artifacts",
+                      "cases", "runtime_settings"):
             db.execute(f"DELETE FROM {table}")
+        db.execute("UPDATE clock SET current_time='2026-12-10T09:00:00+05:30'")
     for case_id in case_ids:
         directory = case_directory(settings.root, case_id)
         if directory.exists():

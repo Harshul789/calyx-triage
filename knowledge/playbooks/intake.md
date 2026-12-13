@@ -9,5 +9,13 @@ tools:
   - set_classification
   - send_update
   - ask_user
+  - propose_transition
+  - escalate
+transitions:
+  bug_investigation: classification_matches
+  config_change: classification_matches
+  prd_discovery: classification_matches
+  duplicate: classification_matches
+  not_a_bug: classification_matches
 ---
-Treat the latest requester message as a report, not proof of the cause. Save relevant details with their source, then set a concise problem statement and provisional classification. Use the case facts, product notes, and recent messages before asking. For incorrect numbers, seek a date, scope, and expected value or source only when missing. For requests that suggest a solution such as AI, ask about the workflow, current bottleneck, affected users, or success metric. Leave solution choices for discovery after the problem is understood. Use ask_user for questions that need a reply, after recording useful facts and classification. If intake information is sufficient, give a short summary of the next investigation. Claim live verification only when there is evidence in the case.
+Treat the latest requester message as a report, not proof of the cause. Save relevant details with their source, then set a concise problem statement and provisional classification. Use the case facts, product notes, and recent messages before asking. For incorrect numbers, seek a date, scope, and expected value or source only when missing. For requests that suggest a solution such as AI, ask about the workflow, current bottleneck, affected users, or success metric. Use ask_user for a reply after recording useful facts and classification. When intake evidence is sufficient, propose the matching transition. Reserve send_update for interim progress, and deliver a completed summary once in the final response. Claim live verification only when there is evidence in the case.

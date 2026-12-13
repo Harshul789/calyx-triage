@@ -60,3 +60,24 @@ CREATE TABLE IF NOT EXISTS runs (
     steps INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, reason TEXT, started_at TEXT NOT NULL, ended_at TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS intake_run_per_case ON runs(case_id) WHERE status='running';
+
+CREATE TABLE IF NOT EXISTS queue (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), event_id INTEGER NOT NULL UNIQUE REFERENCES events(id),
+    status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+    lease_until REAL, run_id TEXT REFERENCES runs(id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS queue_case_processing ON queue(case_id) WHERE status='processing';
+CREATE TABLE IF NOT EXISTS approvals (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), phase TEXT NOT NULL,
+    actor TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, required_role TEXT NOT NULL,
+    payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', decided_by TEXT REFERENCES users(id),
+    comment TEXT, created_at TEXT NOT NULL, decided_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS approvals_one_pending ON approvals(case_id) WHERE status='pending';
+CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK(id=1), current_time TEXT NOT NULL);
+INSERT OR IGNORE INTO clock VALUES (1, '2026-12-10T09:00:00+05:30');
+CREATE TABLE IF NOT EXISTS followups (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), due_at TEXT NOT NULL,
+    reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS runtime_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);

@@ -48,8 +48,9 @@ class Cases(Store):
 
     def _event(self, db, case_id, kind, actor, payload):
         timestamp = now()
+        simulated = db.execute('SELECT "current_time" FROM clock WHERE id=1').fetchone()[0]
         cursor = db.execute("INSERT INTO events (case_id, type, actor, payload, created_at) VALUES (?, ?, ?, ?, ?)",
-                            (case_id, kind, actor, encode(payload), timestamp))
+                            (case_id, kind, actor, encode({**payload, "sim_time": simulated}), timestamp))
         db.execute("UPDATE cases SET updated_at=? WHERE id=?", (timestamp, case_id))
         return cursor.lastrowid
 

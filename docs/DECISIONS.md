@@ -20,3 +20,8 @@
 - Used conservative UTF-8 byte bounds for prompt layers. If case memory exceeds its layer budget, the turn stops with an audit event while the full evidence remains available in SQLite and `case.md`.
 - Kept the model spend ledger across demo resets so repeated trials share the same global cap.
 - Retried transient Gemini responses with bounded backoff. Every attempt has its own stored usage record or reservation and counts toward the run's step cap. Tool execution waits for a successful response.
+
+## Phase 3
+
+- Extended the existing allowlist gate with actor roles, action invariants and approval routing. Approval persists the original tool, arguments, phase and requester. The worker rechecks that action after the authorised decision.
+- Used a SQLite queue and leased single active runs per case. Expired leases are recovered with an audit event. Timers use the stored simulated clock, and the CLI can drive queued work without a persistent server.
