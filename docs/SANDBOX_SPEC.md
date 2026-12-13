@@ -210,7 +210,8 @@ The KPI "today's collection" uses the same functions. Every computation logs the
 - a lookup of the phone number by row id
 
 **`fake_provider`:**
-- If the template isn't in `provider_state.json`, it returns code `132001`, "template not found or not approved".
+- If the template isn't in `provider_state.json`, it returns code `132001`, "
+".
 - Otherwise it returns code `0`, "accepted".
 
 **Reports:**

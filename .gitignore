@@ -1,6 +1,10 @@
 /.runtime/
 /.env
+/.env.*
+!/.env.example
 /cases/
+/check-gemini-api-key.ps1
+/scripts/check-gemini-api-key.ps1
 /sandbox/logs/
 __pycache__/
 .pytest_cache/

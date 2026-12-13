@@ -462,14 +462,27 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 - **Build:**
   - `context_builder.py` with per-layer budgets
   - tool registry + executor (schema validation, retries)
-  - minimal intake policy: expose the explicit intake allowlist to Gemini and check that same allowlist again in the executor before running a tool. Deny unknown or out-of-phase requests and record the denial and its reason in the case timeline. Record allowed tool calls and results as well.
+  - **policy gate v1** (`policy.py`): one function every tool call passes through before it runs. **Default deny.** Ordered checks, each either passing or returning a reason:
+    1. the tool exists
+    2. the tool is in the active playbook's `tools` list (read from the frontmatter; only `tools` is parsed in this phase)
+    3. the arguments are valid: JSON schema plus small per-tool checks, e.g. `record_fact` needs a `source`, `ask_user` asks at most 3 questions
+  - **two layers:** Gemini is only offered the active playbook's tools, *and* the gate re-checks every call, because models can call tools they weren't offered or invent names
+  - **outcomes are kept distinct:**
+    - not allowed or unknown tool → `policy_denied` event; the LLM is told which tools are available; no retry
+    - invalid arguments → `tool_args_invalid` event; the LLM gets the validation error; up to 2 corrections, then escalate
+    - allowed → `tool_call` + `tool_result` events
+  - **refusals count toward the guard:** 3 policy denials in one run stop the run and flag the case
   - conversation and case tools
-  - `constitution.md`, `playbooks/index.md`, `intake.md`, `product.md`
+  - `constitution.md`, `playbooks/index.md`, `intake.md` (frontmatter with the `tools` list), `product.md`
   - `cli.py chat`
 - **Tests:**
   - (fake LLM) run stops on `ask_user`
-  - malformed args are corrected or escalated
-  - an allowed intake tool runs; an out-of-phase tool is refused and audited without running
+  - an allowed intake tool (`record_fact`) runs and is recorded
+  - `edit_file` during intake is refused: `policy_denied` event with reason, no file touched, the LLM is told the available tools, the run continues
+  - an invented tool name is refused the same way
+  - `record_fact` without a source → `tool_args_invalid`; the corrected retry succeeds; a third bad attempt escalates
+  - `ask_user` with more than 3 questions is rejected as invalid arguments
+  - 3 denials in one run stop the run
   - step cap
   - context stays within budget
 - **Real runs:** S1 and S2 openers. Check that it asks relevant, non-redundant questions (≤ 3 per message), records facts with sources, and classifies with reasoning.
@@ -478,8 +491,12 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 ### Phase 3: Phase machine, policy, runtime
 - **Goal:** guardrailed autonomy and durable runs.
 - **Build:**
-  - playbook frontmatter loader + `transitions.py`
-  - extend the Phase 2 policy gate with role checks, risk checks, and approval requirements in `policy.py`
+  - full playbook frontmatter loader (`transitions`, conditions, `max_attempts`) + `transitions.py`
+  - **policy gate v2:** extend the same Phase 2 gate by appending checks after the existing three, with no rewrite:
+    4. the actor's role allows the tool
+    5. risk level: tools marked `needs_approval` create an approval request, and the case waits instead of the tool running
+    6. invariants, e.g. no change to an agreed requirement; `open_pr` only after passing tests arrives with the fixing tools in Phase 4
+  - a new rule is one more check or one frontmatter line (this is the "modify a core workflow live" path)
   - approvals table + CLI approve/reject
   - worker + queue + per-case locks
   - simulated clock + scheduler
@@ -489,7 +506,9 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
   - all remaining playbooks drafted
 - **Tests:**
   - refused transition is logged and the agent adapts
-  - wrong role is denied
+  - wrong role is denied (`policy_denied`, reason names the role)
+  - a `needs_approval` tool creates an approval and doesn't execute
+  - all Phase 2 gate tests still pass unchanged
   - waits for approval and resumes after it
   - killed mid-run → recovers
   - loop detected
