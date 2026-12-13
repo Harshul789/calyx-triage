@@ -66,3 +66,16 @@ def test_worker_processes_existing_queue_without_case_requests(setup):
                 break
             sleep(.02)
         assert cases.recent_messages(case)[-1]["text"] == "1. Which date?"
+
+
+def test_connected_build_serves_deep_links_without_shadowing_api(setup):
+    settings, _, case = setup
+    dist = settings.root / "calyx-frontend" / "dist-connected"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<title>Calyx connected</title>", encoding="utf-8")
+    (dist / "assets" / "index.js").write_text("console.log('Calyx')", encoding="utf-8")
+    with TestClient(create_app(settings)) as client:
+        for path in ("/", "/account", "/start", "/workspace/" + case, "/cases/" + case, "/approvals", "/insights"):
+            assert client.get(path).text == "<title>Calyx connected</title>"
+        assert client.get("/assets/index.js").status_code == 200
+        assert client.get("/api/cases/" + case, headers=user("requester-1")).json()["cost_nanos"] == 0

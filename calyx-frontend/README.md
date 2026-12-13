@@ -2,6 +2,8 @@
 
 This is a browser-local frontend prototype. It uses synthetic data and scripted responses. It runs independently of the Triage OS and Collections Ops services.
 
+Run `npm run build:connected` to build the same UI for the Triage OS API. The localhost backend serves that build on port 8200. Sign in with a seeded platform user to create and reopen chats, read case evidence, review approvals, and see recorded spend and lessons. The connected build uses the backend's localhost demo identity header. The standalone preview on port 5174 continues to use browser fixtures.
+
 ## Run locally
 
 From this directory, use Node.js 20 or later.

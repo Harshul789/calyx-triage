@@ -3,11 +3,11 @@ import { Flower } from "./Flower.jsx";
 import { Badge, Brand, Button, FloatingHeader, Icon, Link, Modal, useRouter } from "./ui.jsx";
 import { PEOPLE, SYSTEM, WORKSPACE } from "./demo.js";
 
-function WorkspacePicker({ close, proceed }) {
+function WorkspacePicker({ close, proceed, people }) {
   return <Modal title="Choose your workspace" close={close}>
     <p className="muted">Open the demo or preview how to add your own workspace.</p>
     <div className="workspace-option"><span className="system-icon"><Icon name="layers" size={22} /></span>
-      <div><strong>{WORKSPACE}</strong><p>{SYSTEM} · {PEOPLE.length} demo members</p>
+      <div><strong>{WORKSPACE}</strong><p>{SYSTEM}{people.length > 0 && ` · ${people.length} demo members`}</p>
         <p>Demo preview at {window.location.host}</p></div>
       <Badge tone="green">Available</Badge>
     </div>
@@ -24,7 +24,7 @@ const WORKFLOW = [
   { number: "03", icon: "shield", title: "Drive every issue to closure", text: "Review the proposed change, track the decision, and ask the requester to confirm the result." },
 ];
 
-export function Landing() {
+export function Landing({ people = PEOPLE }) {
   const { navigate, search } = useRouter();
   const [picker, setPicker] = useState(search.includes("workspace=1"));
   function close() {
@@ -65,7 +65,7 @@ export function Landing() {
       </section>
     </main>
     <footer className="marketing-footer"><div className="content-width"><Brand /><span>Standalone demo for lending operations</span></div></footer>
-    {picker && <WorkspacePicker close={close} proceed={() => navigate("/account")} />}
+    {picker && <WorkspacePicker close={close} proceed={() => navigate("/account")} people={people} />}
   </div>;
 }
 
@@ -84,18 +84,19 @@ function AccountLayout({ children }) {
   </main>;
 }
 
-export function Account({ enter }) {
-  const [member, setMember] = useState("requester");
+export function Account({ enter, people = PEOPLE, error }) {
+  const [selected, setMember] = useState(null);
+  const member = selected || people.find(profile => profile.role === "Requester")?.id;
   return <AccountLayout>
     <h1>Sign in to {WORKSPACE}</h1>
     <p className="muted">Choose a demo member to see the workspace from their role.</p>
-    <form className="account-form" onSubmit={event => {
+    {member ? <form className="account-form" onSubmit={event => {
       event.preventDefault();
       enter(member);
     }}>
       <fieldset className="demo-members">
         <legend>Workspace members</legend>
-        {PEOPLE.map(profile => <label className="demo-member" key={profile.id}>
+        {people.map(profile => <label className="demo-member" key={profile.id}>
           <input type="radio" name="demo-member" value={profile.id}
             checked={member === profile.id} onChange={() => setMember(profile.id)} />
           <span className="avatar" aria-hidden="true">{profile.initials}</span>
@@ -104,7 +105,7 @@ export function Account({ enter }) {
         </label>)}
       </fieldset>
       <Button className="wide" type="submit">Enter demo workspace <Icon name="arrow" /></Button>
-    </form>
+    </form> : <p className="muted" role="status">{error || "Loading workspace members…"}</p>}
   </AccountLayout>;
 }
 

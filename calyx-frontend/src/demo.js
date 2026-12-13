@@ -77,9 +77,11 @@ export const demoTime = timestamp => new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric",
 }).format(timestamp);
 export const canSeeCase = (record, actor) => Boolean(record && actor && (actor !== "requester" || record.owner === actor));
-export const canDecide = (approval, actor) => Boolean(approval && approval.status === "pending" && actor === approval.role);
+export const canDecide = (approval, actor) => Boolean(approval && approval.status === "pending" &&
+  (actor === approval.role || (approval.connected && actor === "admin")));
 
 export function waitingLabel(record) {
+  if (record.waitingText) return record.waitingText;
   if (record.waiting === "agent") return "Calyx is working";
   return record.waiting ? "Waiting on " + person(record.waiting === "requester" ? record.owner : record.waiting).role : "No action required";
 }

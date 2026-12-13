@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
+from time import time
 from typing import Annotated
 import yaml
 
@@ -99,7 +100,8 @@ def create_app(settings=None, model_factory=None):
                 await worker
 
     app = FastAPI(title="Triage OS", docs_url=None, redoc_url=None, lifespan=lifespan)
-    frontend = settings.root / "frontend" / "dist"
+    connected_frontend = settings.root / "calyx-frontend" / "dist-connected"
+    frontend = connected_frontend if (connected_frontend / "index.html").is_file() else settings.root / "frontend" / "dist"
     if (frontend / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")
 
@@ -124,7 +126,9 @@ def create_app(settings=None, model_factory=None):
                 workflow.case_role(db, case, actor)
             except ValueError as error:
                 raise HTTPException(403, str(error)) from None
-            return dict(case)
+            cost = db.execute("SELECT COALESCE(SUM(cost_nanos),0) FROM llm_calls WHERE case_id=?",
+                              (case_id,)).fetchone()[0]
+            return {**dict(case), "cost_nanos": cost}
 
     def query(sql, parameters=()):
         with cases.connect() as db:
@@ -132,6 +136,13 @@ def create_app(settings=None, model_factory=None):
 
     def drain(case_id=None):
         if not settings.api_key and model_factory is None:
+            return
+        if not query("""
+            SELECT 1 FROM queue q JOIN cases c ON c.id=q.case_id
+            WHERE (q.status='pending' AND c.status='active' AND (? IS NULL OR q.case_id=?))
+               OR (q.status='processing' AND q.lease_until<=?)
+            LIMIT 1
+            """, (case_id, case_id, time())):
             return
         initialise_knowledge(settings)
         model = model_factory() if model_factory else Metered(model_client(settings, "gemini"), cases, settings)
@@ -152,6 +163,30 @@ def create_app(settings=None, model_factory=None):
             return FileResponse(frontend / "index.html")
         return {"status": "ok", "app": "Triage OS API"}
 
+    @app.get("/account", include_in_schema=False)
+    @app.get("/workspaces/new", include_in_schema=False)
+    @app.get("/start", include_in_schema=False)
+    @app.get("/approvals", include_in_schema=False)
+    @app.get("/insights", include_in_schema=False)
+    @app.get("/workspace/{case_id}", include_in_schema=False)
+    @app.get("/cases/{case_id}", include_in_schema=False)
+    def calyx_page(case_id: str | None = None):
+        if frontend != connected_frontend:
+            raise HTTPException(404, "Build the connected Calyx frontend first.")
+        return FileResponse(frontend / "index.html")
+
+    @app.get("/bloom-still.webp", include_in_schema=False)
+    def calyx_poster():
+        if frontend != connected_frontend:
+            raise HTTPException(404)
+        return FileResponse(frontend / "bloom-still.webp")
+
+    @app.get("/mark.svg", include_in_schema=False)
+    def calyx_mark():
+        if frontend != connected_frontend:
+            raise HTTPException(404)
+        return FileResponse(frontend / "mark.svg")
+
     @app.get("/api/health")
     def health():
         return {"status": "ok"}
@@ -170,7 +205,8 @@ def create_app(settings=None, model_factory=None):
     def list_cases(actor: Actor):
         actor_role = role(actor)
         return query("""
-            SELECT * FROM cases c WHERE ?!='requester' OR c.requester_id=?
+            SELECT c.*, (SELECT COALESCE(SUM(l.cost_nanos),0) FROM llm_calls l WHERE l.case_id=c.id) AS cost_nanos
+            FROM cases c WHERE ?!='requester' OR c.requester_id=?
             OR EXISTS(SELECT 1 FROM case_stakeholders s WHERE s.case_id=c.id AND s.user_id=?)
             ORDER BY c.updated_at DESC LIMIT 100
             """, (actor_role, actor, actor))
@@ -205,7 +241,7 @@ def create_app(settings=None, model_factory=None):
     @app.get("/api/cases/{case_id}/messages")
     def messages(case_id: str, actor: Actor):
         access(case_id, actor)
-        return cases.recent_messages(case_id, limit=100)
+        return query("SELECT role,text,author_id FROM messages WHERE case_id=? ORDER BY id DESC LIMIT 100", (case_id,))[::-1]
 
     @app.get("/api/cases/{case_id}/case.md", response_class=PlainTextResponse)
     def case_markdown(case_id: str, actor: Actor):

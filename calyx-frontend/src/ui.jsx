@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Flower } from "./Flower.jsx";
-import { PEOPLE, WORKSPACE, person } from "./demo.js";
+import { PEOPLE, WORKSPACE } from "./demo.js";
 
 export const Router = createContext(null);
 export function useRouter() { return useContext(Router); }
@@ -82,11 +82,11 @@ export function Modal({ title, children, close, className = "" }) {
   </dialog>;
 }
 
-function AccountSwitcher({ actor, changeActor }) {
+function AccountSwitcher({ actor, changeActor, people }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const trigger = useRef(null);
-  const current = person(actor);
+  const current = people.find(profile => profile.id === actor);
   function close() {
     trigger.current.focus();
     setOpen(false);
@@ -112,7 +112,7 @@ function AccountSwitcher({ actor, changeActor }) {
       <Icon name="chevron" size={14} />
     </button>
     <div id={id} className="account-options" role="group" aria-label="Demo accounts" hidden={!open}>
-      {PEOPLE.map(profile => <button key={profile.id} type="button" className="account-option"
+      {people.map(profile => <button key={profile.id} type="button" className="account-option"
         aria-pressed={profile.id === actor} onClick={() => {
           changeActor(profile.id);
           close();
@@ -125,9 +125,9 @@ function AccountSwitcher({ actor, changeActor }) {
   </div>;
 }
 
-export function AppHeader({ state, actor, changeActor }) {
+export function AppHeader({ state, actor, changeActor, people = PEOPLE }) {
   const { pathname } = useRouter();
-  const reviewCount = state.approvals.filter(item => item.status === "pending" && item.role === actor).length;
+  const reviewCount = state?.approvals.filter(item => item.status === "pending" && item.role === actor).length ?? 0;
   const active = pathname.startsWith("/approvals") ? "approvals" : pathname.startsWith("/insights") ? "insights" : "cases";
   return <FloatingHeader workspace>
     <div className="app-identity"><Brand /><span className="identity-divider" /><span>{WORKSPACE}</span></div>
@@ -137,7 +137,7 @@ export function AppHeader({ state, actor, changeActor }) {
           {name}{id === "approvals" && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
         </Link>)}
     </nav>
-    <AccountSwitcher actor={actor} changeActor={changeActor} />
+    <AccountSwitcher actor={actor} changeActor={changeActor} people={people} />
   </FloatingHeader>;
 }
 

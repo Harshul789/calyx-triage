@@ -6,9 +6,9 @@ Run the commands below from the workspace root using Windows PowerShell and Pyth
 python -m venv .runtime/venv
 $python = '.runtime/venv/Scripts/python.exe'
 & $python -m pip install -r requirements.txt
-Set-Location frontend
+Set-Location calyx-frontend
 npm ci
-npm run build
+npm run build:connected
 Set-Location ..
 & $python -m backend.cli init
 & $python sandbox/scripts/build.py
@@ -16,6 +16,8 @@ Set-Location ..
 ```
 
 Open http://127.0.0.1:8200 for Triage OS and http://127.0.0.1:8100 for the Collections Ops Console. Run the CLI in a second terminal while the supervisor is running. Set `GOOGLE_API_KEY` in the local `.env` or the environment for Gemini. Use synthetic reports.
+
+The API loads the connected Calyx build at startup. Restart the API after building it. Port 5174 remains the separate browser-local demo. The connected UI uses the seeded platform members and localhost role headers.
 
 ```powershell
 & $python -m backend.cli ping

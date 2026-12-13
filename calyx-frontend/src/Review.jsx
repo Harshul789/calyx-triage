@@ -18,7 +18,7 @@ export function Approvals({ state, actor, dispatch }) {
   const counts = { mine: visible.filter(item => item.status === "pending" && item.role === actor).length,
     all: visible.filter(item => item.status === "pending").length, reminders: reminders.length };
   return <main className="app-width review-page" id="main">
-    <div className="page-heading"><h1>Approvals</h1><p>Review proposed changes and decisions for {person(actor).name}.</p></div>
+    <div className="page-heading"><h1>Approvals</h1><p>Review proposed changes and decisions for {(state.people || []).find(profile => profile.id === actor)?.name || person(actor)?.name}.</p></div>
     <Tabs items={REVIEW_TABS.map(([id, title]) => [id, title + " (" + counts[id] + ")"])} active={tab} label="Approval queues"
       change={id => { setTab(id); if (approvalId) navigate("/approvals", { replace: true, scroll: false }); }} />
     <div className="review-body" role="tabpanel" id={tab + "-panel"} aria-labelledby={tab + "-tab"}>
@@ -33,7 +33,7 @@ export function Approvals({ state, actor, dispatch }) {
           {rows.length ? rows.map(item => <button type="button" className={"approval-row " + (selected?.id === item.id ? "selected" : "")}
             key={item.id} onClick={() => navigate("/approvals?review=" + item.id, { scroll: false })}>
             <span>{item.caseId} · {item.kind}</span><strong>{item.title}</strong>
-            <small>{person(item.role).role} · {item.created >= state.clock - 86_400_000 ? "Less than a day" : "Waiting " + Math.floor((state.clock - item.created) / 86_400_000) + "d"}</small>
+            <small>{item.reviewerName || person(item.role)?.role} · {item.created >= state.clock - 86_400_000 ? "Less than a day" : "Waiting " + Math.floor((state.clock - item.created) / 86_400_000) + "d"}</small>
           </button>) : <Empty title={tab === "mine" ? "Nothing waiting on you" : "No open approvals"}>
             {tab === "mine" ? "Open the full queue to see who is reviewing a case." : "New proposals will appear here."}
           </Empty>}
@@ -54,6 +54,12 @@ function Metrics({ entries }) {
 function Quality({ state, actor }) {
   const visible = state.cases.filter(record => canSeeCase(record, actor));
   const verified = visible.filter(record => record.phase === "closed").length;
+  if (state.connected) {
+    const evaluations = state.evaluations;
+    return <Metrics entries={[[String(verified), "Closed cases visible to you"],
+      ...(evaluations ? [[String(evaluations.evaluated_cases ?? 0), "Evaluated cases"],
+        [String(evaluations.correct_classifications ?? 0), "Correct classifications"]] : [])]} />;
+  }
   const rows = [
     ["Reporting", "Dashboard totals", "Expected issue identified", "Demo fixture"],
     ["Telephony", "Collection calling hours", "Expected behavior distinguished", "Demo fixture"],
@@ -71,10 +77,13 @@ function Quality({ state, actor }) {
 
 function Spend({ state, actor }) {
   const scoped = state.cases.filter(record => canSeeCase(record, actor));
-  const used = 194 + state.cases.reduce((sum, item) => sum + item.spend, 0);
+  const used = state.connected ? state.metrics.cost_nanos / 1e6 : 194 + state.cases.reduce((sum, item) => sum + item.spend, 0);
+  const budget = state.connected ? Number(state.metrics.global_cap_usd) * 1000 : 5000;
   return <>
-    <Metrics entries={[[money(used), "Estimated demo spend"], ["$5.00", "Demo budget"], [money(Math.max(0, 5000 - used)), "Remaining"]]} />
-    <section className="panel insight-card"><div className="panel-title"><div><h2>Cost per case</h2><p>Simulated model usage accumulated in this browser</p></div></div>
+    <Metrics entries={[[money(used), state.connected ? "Recorded model spend" : "Estimated demo spend"],
+      [money(budget), "Workspace budget"], [money(Math.max(0, budget - used)), "Remaining"]]} />
+    <section className="panel insight-card"><div className="panel-title"><div><h2>Cost per case</h2>
+      <p>{state.connected ? "Model usage recorded by Triage OS" : "Simulated model usage accumulated in this browser"}</p></div></div>
       <div className="table-wrap"><table><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Usage</th></tr></thead>
         <tbody>{scoped.map(record => <tr key={record.id}>
           <td><Link className="text-link" to={"/cases/" + record.id}>{record.id}</Link><small>{record.title}</small></td>
@@ -101,7 +110,7 @@ function Learning({ state, actor, dispatch }) {
         </div>}
       </article>) : <Empty title="No approved lessons">Approved lessons appear here after an Admin reviews them.</Empty>}
     </section>
-    {actor === "admin" && <section className="panel insight-card"><div className="panel-title"><h2>Working instructions</h2></div>
+    {actor === "admin" && !state.connected && <section className="panel insight-card"><div className="panel-title"><h2>Working instructions</h2></div>
       <form className="instruction-form" onSubmit={event => {
         event.preventDefault();
         if (instructions.trim()) { dispatch({ type: "instructions", actor, text: instructions }); setSaved(true); }
@@ -124,6 +133,7 @@ function Controls({ state, actor, dispatch }) {
       <p>Rehearse how the workspace behaves when an operation fails.</p></div></div>
       <div className="control-row"><div><strong>Advance the demo clock</strong><p>Move forward one day to generate any due reminders.</p></div>
         <Button variant="secondary" onClick={() => dispatch({ type: "advance", actor })}>+1 day</Button></div>
+      {!state.connected && <>
       {[
         ["slow", "Slow the agent response", "Adds a short delay to scripted investigations."],
         ["test", "Fail the next regression check", "The next bug investigation stops before an approval is requested."],
@@ -134,6 +144,7 @@ function Controls({ state, actor, dispatch }) {
       </label>)}
       <div className="control-row"><div><strong>Reset demo environment</strong><p>Restore the original cases, approvals, role fixtures, and clock.</p></div>
         <Button variant="danger" onClick={() => setReset(true)}>Reset demo</Button></div>
+      </>}
     </section>
     {reset && <Modal title="Reset Demo Workspace?" close={() => setReset(false)}>
       <p className="muted">This clears the cases, replies, approvals, and changes you made in this browser and restores the sample data.</p>

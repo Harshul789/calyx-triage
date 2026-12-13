@@ -12,7 +12,7 @@ function RecentChats({ state, actor, active }) {
     {rows.length ? <nav className="recent-list" aria-label="Recent chats">
       {rows.map(record => <Link to={"/workspace/" + record.id} className="recent-row"
         aria-current={active === record.id ? "page" : undefined} key={record.id}>
-        <div><small>{record.id}</small><Badge tone={record.phase === "closed" ? "green" : "neutral"}>
+        <div><small>{record.connected ? record.id.slice(0, 8) : record.id}</small><Badge tone={record.phase === "closed" ? "green" : "neutral"}>
           {record.phase === "closed" ? "Closed" : record.type}
         </Badge></div>
         <strong>{record.title}</strong><small>{waitingLabel(record)}</small>
@@ -26,13 +26,13 @@ export function Start({ state, actor, dispatch }) {
   const [text, setText] = useState("");
   const prompt = useRef(null);
   const submitted = useRef(false);
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (!text.trim() || submitted.current) return;
     submitted.current = true;
-    const id = "CLX-" + state.nextCase;
-    dispatch({ type: "start", actor, id, text, now: Date.now() });
-    navigate("/workspace/" + id);
+    const result = await dispatch({ type: "start", actor, id: "CLX-" + state.nextCase, text, now: Date.now() });
+    if (result) navigate("/workspace/" + result.id);
+    else submitted.current = false;
   }
   return <main className="app-width workspace-page workspace-grid" id="main">
     <RecentChats state={state} actor={actor} />
@@ -68,13 +68,13 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
     }
     previous.current = record.messages.length;
   }, [record.messages.length]);
-  const canReply = actor === record.owner && record.waiting === "requester" &&
-    ["clarify", "review", "retry"].includes(record.phase);
-  function send(event) {
+  const canReply = record.waiting === "requester" && (record.connected ||
+    (actor === record.owner && ["clarify", "review", "retry"].includes(record.phase)));
+  async function send(event) {
     event.preventDefault();
     if (!canReply || !reply.trim()) return;
-    dispatch({ type: "reply", actor, caseId: record.id, text: reply, now: Date.now() });
-    setReply("");
+    const result = await dispatch({ type: "reply", actor, caseId: record.id, text: reply, now: Date.now() });
+    if (result) setReply("");
   }
   return <section className="conversation panel" aria-labelledby="conversation-heading">
     <header className="panel-title chat-header">
@@ -85,9 +85,9 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
     </header>
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
-        <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : person(record.owner).initials}</span>
+        <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : (entry.profile || record.ownerProfile || person(record.owner))?.initials}</span>
         <div className="message-body">
-          <strong>{entry.role === "agent" ? "Calyx" : person(record.owner).name}</strong>
+          <strong>{entry.role === "agent" ? "Calyx" : (entry.profile || record.ownerProfile || person(record.owner))?.name || "Requester"}</strong>
           <p>{entry.text}</p>
         </div>
       </article>)}
@@ -107,7 +107,7 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
 
 export function ApprovalDetail({ approval, record, actor, dispatch, inline = false }) {
   const [comment, setComment] = useState("");
-  const reviewer = person(approval.role);
+  const reviewer = approval.reviewerName || person(approval.role)?.role;
   return <article className={"approval-detail " + (inline ? "inline" : "panel")}>
     <div className="approval-detail-head">
       <div><p className="eyebrow">{approval.kind} · {approval.caseId}</p><h2>{approval.title}</h2></div>
@@ -126,7 +126,8 @@ export function ApprovalDetail({ approval, record, actor, dispatch, inline = fal
         <Button onClick={() => dispatch({ type: "decide", approvalId: approval.id, approved: true, actor, comment })}>Approve</Button>
       </div>
     </div> : <p className="approval-note">
-      {approval.status === "pending" ? "Waiting on " + reviewer.role : "Decision recorded by " + person(approval.decidedBy).name}
+      {approval.status === "pending" ? "Waiting on " + reviewer :
+        "Decision recorded by " + (approval.decidedByName || person(approval.decidedBy)?.name || "the reviewer")}
       {approval.comment ? " · " + approval.comment : ""}
     </p>}
   </article>;
@@ -135,6 +136,9 @@ export function ApprovalDetail({ approval, record, actor, dispatch, inline = fal
 function CaseAction({ state, record, actor, dispatch }) {
   const approval = state.approvals.find(item => item.id === record.approvalId);
   if (approval?.status === "pending") return <ApprovalDetail key={approval.id} approval={approval} record={record} actor={actor} dispatch={dispatch} inline />;
+  if (record.failed) return <div className="validation-card">
+    <p>{record.failed}</p><Button variant="secondary" onClick={() => dispatch({ type: "retry", caseId: record.id, actor })}>Retry investigation</Button>
+  </div>;
   if (record.phase === "validate" && (actor === record.owner || actor === "admin")) {
     return <div className="validation-card">
       <h3>Does the outcome address your report?</h3>
@@ -160,6 +164,7 @@ const CASE_TABS = [["overview", "Overview"], ["evidence", "Evidence"], ["resolut
 function CaseDetails({ state, record, actor, dispatch }) {
   const [tab, changeTab] = useState("overview");
   const [kind, setKind] = useState("");
+  const [reason, setReason] = useState("");
   const approval = state.approvals.find(item => item.id === record.approvalId);
   return <section className="panel case-details" aria-labelledby="details-heading">
     <div className="panel-title"><h2 id="details-heading">Case details</h2></div>
@@ -168,16 +173,20 @@ function CaseDetails({ state, record, actor, dispatch }) {
       {tab === "overview" && <>
         <div className="detail-block"><h3>Current stage</h3><Badge tone="violet">{record.stage}</Badge><p>{waitingLabel(record)}</p></div>
         <div className="detail-block"><h3>Classification</h3><Badge>{record.type}</Badge><p>{record.reason}</p></div>
-        {["product", "admin"].includes(actor) && <form className="correction" onSubmit={event => {
+        {["product", "product-owner", "admin"].includes(actor) && <form className="correction" onSubmit={async event => {
           event.preventDefault();
-          dispatch({ type: "classify", caseId: record.id, actor, value: kind });
-          setKind("");
+          if (await dispatch({ type: "classify", caseId: record.id, actor, value: kind, reason })) {
+            setKind("");
+            setReason("");
+          }
         }}><label>Correct classification
           <select value={kind} onChange={event => setKind(event.target.value)}>
             <option value="">Choose a type</option>
             {["Bug", "Feature", "Configuration", "Explanation"].map(value => <option key={value}>{value}</option>)}
           </select>
-        </label><Button type="submit" variant="secondary" disabled={!kind}>Update</Button></form>}
+        </label>{state.connected && <label>Reason
+          <input value={reason} maxLength={600} onChange={event => setReason(event.target.value)} />
+        </label>}<Button type="submit" variant="secondary" disabled={!kind || (state.connected && !reason.trim())}>Update</Button></form>}
       </>}
       {tab === "evidence" && (record.facts.length ? <>
         {record.facts.map((fact, index) => <div className="detail-block" key={index}><h3>Observed fact</h3><p>{fact.text}</p><small>Source · {fact.source}</small></div>)}
