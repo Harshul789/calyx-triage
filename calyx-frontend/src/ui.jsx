@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Flower } from "./Flower.jsx";
-import { PEOPLE, WORKSPACE } from "./demo.js";
+import { WORKSPACE } from "./workspace.js";
 
 export const Router = createContext(null);
 export function useRouter() { return useContext(Router); }
@@ -127,7 +127,7 @@ function AccountSwitcher({ actor, changeActor, people }) {
   </div>;
 }
 
-export function AppHeader({ state, actor, changeActor, people = PEOPLE }) {
+export function AppHeader({ state, actor, changeActor, people }) {
   const { pathname } = useRouter();
   const reviewCount = state?.approvals.filter(item => item.status === "pending" && item.role === actor).length ?? 0;
   const active = pathname.startsWith("/approvals") ? "approvals" : pathname.startsWith("/insights") ? "insights" : "cases";

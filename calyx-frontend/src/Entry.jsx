@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { Flower } from "./Flower.jsx";
 import { Badge, Brand, Button, FloatingHeader, Icon, Link, Modal, useRouter } from "./ui.jsx";
-import { PEOPLE, SYSTEM, WORKSPACE } from "./demo.js";
+import { SYSTEM, WORKSPACE } from "./workspace.js";
 
 function WorkspacePicker({ close, proceed, people }) {
   return <Modal title="Choose your workspace" close={close}>
-    <p className="muted">Open the demo or preview how to add your own workspace.</p>
+    <p className="muted">Open the connected workspace or preview how to add your own.</p>
     <div className="workspace-option"><span className="system-icon"><Icon name="layers" size={22} /></span>
       <div><strong>{WORKSPACE}</strong><p>{SYSTEM}{people.length > 0 && ` · ${people.length} demo members`}</p>
-        <p>Demo preview at {window.location.host}</p></div>
+        <p>Connected app at {window.location.host}</p></div>
       <Badge tone="green">Available</Badge>
     </div>
     <div className="workspace-picker-actions">
@@ -24,7 +24,7 @@ const WORKFLOW = [
   { number: "03", icon: "shield", title: "Drive every issue to closure", text: "Review the proposed change, track the decision, and ask the requester to confirm the result." },
 ];
 
-export function Landing({ people = PEOPLE }) {
+export function Landing({ people }) {
   const { navigate, search } = useRouter();
   const [picker, setPicker] = useState(search.includes("workspace=1"));
   function close() {
@@ -64,7 +64,7 @@ export function Landing({ people = PEOPLE }) {
         </article>)}</div>
       </section>
     </main>
-    <footer className="marketing-footer"><div className="content-width"><Brand /><span>Standalone demo for lending operations</span></div></footer>
+    <footer className="marketing-footer"><div className="content-width"><Brand /><span>Local pilot for lending operations</span></div></footer>
     {picker && <WorkspacePicker close={close} proceed={() => navigate("/account")} people={people} />}
   </div>;
 }
@@ -84,7 +84,7 @@ function AccountLayout({ children }) {
   </main>;
 }
 
-export function Account({ enter, people = PEOPLE, error }) {
+export function Account({ enter, people, error }) {
   const [selected, setMember] = useState(null);
   const member = selected || people.find(profile => profile.role === "Requester")?.id;
   return <AccountLayout>

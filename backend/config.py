@@ -28,7 +28,8 @@ class Settings:
                 name, separator, value = line.removeprefix("export ").partition("=")
                 if separator and name.strip() == "GOOGLE_API_KEY":
                     key = value.split(" #", 1)[0].strip().strip("\x22\x27")
-        return cls(root, key)
+        model = os.environ.get("TRIAGE_GEMINI_MODEL", "").strip() or cls.model
+        return cls(root, key, model=model)
 
     @property
     def runtime(self):

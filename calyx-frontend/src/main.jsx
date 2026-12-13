@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/crimson-pro";
 import "./styles.css";
@@ -6,8 +6,8 @@ import { Account, Landing, WorkspaceSetup } from "./Entry.jsx";
 import { CaseRoom, Start, Workspace } from "./Cases.jsx";
 import { Approvals, Insights } from "./Review.jsx";
 import { AppHeader, Button, Empty, Router } from "./ui.jsx";
-import { canSeeCase, demoReducer, hasCaseFile, loadActor, loadDemo, saveActor, saveDemo } from "./demo.js";
-import { connected, sendAction, useConnectedWorkspace } from "./connected.js";
+import { hasCaseFile } from "./workspace.js";
+import { sendAction, useConnectedWorkspace } from "./connected.js";
 
 function currentLocation() {
   return { pathname: window.location.pathname, search: window.location.search };
@@ -15,8 +15,7 @@ function currentLocation() {
 
 function App() {
   const [location, setLocation] = useState(currentLocation);
-  const [demoState, dispatchDemo] = useReducer(demoReducer, undefined, loadDemo);
-  const [actor, setActor] = useState(() => connected ? sessionStorage.getItem("calyx-connected-account") : loadActor());
+  const [actor, setActor] = useState(() => sessionStorage.getItem("calyx-connected-account"));
   const [actionError, setActionError] = useState("");
   const pendingAction = useRef(false);
   const navigate = useCallback((to, options = {}) => {
@@ -33,18 +32,8 @@ function App() {
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  useEffect(() => { if (!connected) saveDemo(demoState); }, [demoState]);
-  useEffect(() => {
-    if (connected) return;
-    const due = demoState.cases.map(record => record.due).filter(Number.isFinite);
-    if (!due.length) return;
-    const timer = window.setTimeout(() => dispatchDemo({ type: "tick", now: Date.now() }),
-      Math.max(0, Math.min(...due) - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [demoState.cases]);
-
   const path = location.pathname.replace(/\/$/, "") || "/";
-  const match = path.match(connected ? /^\/(cases|workspace)\/([0-9a-f]{32})$/ : /^\/(cases|workspace)\/(CLX-\d+)$/);
+  const match = path.match(/^\/(cases|workspace)\/([0-9a-f]{32})$/);
   const backend = useConnectedWorkspace(actor, match?.[2], path);
   const isEntry = path === "/" || path === "/account" || path === "/workspaces/new";
   useEffect(() => {
@@ -55,14 +44,9 @@ function App() {
   function changeActor(id) {
     setActor(id);
     setActionError("");
-    if (connected) sessionStorage.setItem("calyx-connected-account", id);
-    else saveActor(id);
+    sessionStorage.setItem("calyx-connected-account", id);
   }
   async function dispatch(action) {
-    if (!connected) {
-      dispatchDemo(action);
-      return { id: action.id };
-    }
     if (pendingAction.current) return null;
     pendingAction.current = true;
     setActionError("");
@@ -80,13 +64,13 @@ function App() {
     navigate("/start");
   }
   const router = { ...location, pathname: path, navigate };
-  const people = connected ? backend.people : undefined;
+  const people = backend.people;
   if (path === "/") return <Router.Provider value={router}><Landing key={location.search} people={people} /></Router.Provider>;
   if (path === "/account") return <Router.Provider value={router}><Account enter={enter} people={people} error={backend.error} /></Router.Provider>;
   if (path === "/workspaces/new") return <Router.Provider value={router}><WorkspaceSetup /></Router.Provider>;
   if (!actor) return null;
 
-  const state = connected ? backend.state : demoState;
+  const state = backend.state;
   const record = match ? state?.cases.find(item => item.id === match[2]) : null;
   let page;
   if (!state) page = <main id="main" className="app-width missing" role="status">
@@ -95,13 +79,13 @@ function App() {
   else if (path === "/start") page = <Start key={actor} state={state} actor={actor} dispatch={dispatch} />;
   else if (path === "/approvals") page = <Approvals state={state} actor={actor} dispatch={dispatch} />;
   else if (path === "/insights") page = <Insights state={state} actor={actor} dispatch={dispatch} />;
-  else if (match?.[1] === "cases" && canSeeCase(record, actor) && !hasCaseFile(record)) {
+  else if (match?.[1] === "cases" && record && !hasCaseFile(record)) {
     page = <main id="main" className="app-width missing">
       <Empty title="Case file pending">The case file opens after triage identifies work to track or the case closes.</Empty>
       <Button to={"/workspace/" + record.id} variant="secondary">Open chat</Button>
     </main>;
   }
-  else if (match && canSeeCase(record, actor)) {
+  else if (record) {
     const Page = match[1] === "workspace" ? Workspace : CaseRoom;
     page = <Page key={actor + ":" + record.id} state={state} record={record} actor={actor} dispatch={dispatch} />;
   } else {
@@ -115,7 +99,7 @@ function App() {
 
   return <Router.Provider value={router}>
     <a className="skip-link" href="#main">Skip to content</a>
-    {(!connected || people.some(person => person.id === actor)) &&
+    {people.some(person => person.id === actor) &&
       <AppHeader state={state} actor={actor} changeActor={changeActor} people={people} />}
     {state && (actionError || backend.requestError) && <div className="app-width api-notice" role="alert">{actionError || backend.requestError}</div>}
     {page}

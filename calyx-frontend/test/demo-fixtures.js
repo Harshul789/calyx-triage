@@ -1,3 +1,4 @@
+// Archived fixtures for reducer regression tests. The application uses the backend API.
 export const WORKSPACE = "Demo Workspace";
 export const SYSTEM = "Collections Ops Console";
 

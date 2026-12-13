@@ -17,7 +17,9 @@ Set-Location ..
 
 Open http://127.0.0.1:8200 for Triage OS and http://127.0.0.1:8100 for the Collections Ops Console. Run the CLI in a second terminal while the supervisor is running. Set `GOOGLE_API_KEY` in the local `.env` or the environment for Gemini. Use synthetic reports.
 
-The API loads the connected Calyx build at startup. Restart the API after building it. Port 5174 remains the separate browser-local demo. The connected UI uses the seeded platform members and localhost role headers.
+If the default Gemini Flash model is rate-limited, set `$env:TRIAGE_GEMINI_MODEL = 'gemini-flash-lite-latest'` before starting the API to select Flash-Lite for that process.
+
+The API loads the Calyx build at startup. Restart the API if it was started before the connected build existed. The Calyx UI uses the seeded platform members and localhost role headers. Port 5174 is an optional Vite preview and proxies the same API. For an API running on 8200, set `$env:CALYX_API_ORIGIN = 'http://127.0.0.1:8200'` before starting Vite. Its default target in this workspace is 8201.
 
 ```powershell
 & $python -m backend.cli ping

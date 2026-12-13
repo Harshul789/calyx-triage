@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BASE_TIME, EXAMPLES, canSeeCase, demoReducer, seed } from "../src/demo.js";
+import { BASE_TIME, EXAMPLES, canSeeCase, demoReducer, seed } from "./demo-fixtures.js";
 
 function investigate(state, example = 0) {
   const id = "CLX-" + state.nextCase;

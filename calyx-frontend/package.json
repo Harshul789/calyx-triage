@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5174 --strictPort",
     "build": "vite build",
-    "build:connected": "vite build --mode connected --outDir dist-connected",
+    "build:connected": "vite build --outDir dist-connected",
     "preview": "vite preview --host 127.0.0.1 --port 5174 --strictPort",
     "test": "node --test",
     "test:browser": "node scripts/walkthrough.mjs"

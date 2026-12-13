@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-export const connected = import.meta.env.MODE === "connected";
 export const firstRequester = "requester-1";
 const roleNames = { requester: "Requester", product_owner: "Product Owner", engineer: "Engineer", admin: "Admin" };
 const categories = { bug: "Bug", configuration: "Configuration", feature: "Feature", enhancement: "Enhancement",
@@ -36,7 +35,6 @@ function approvalView(row, people) {
     status: row.status, created: timestamp(row.created_at), decidedByName: people.find(person => person.id === row.decided_by)?.name,
     comment: row.comment, why: `Requested action: ${row.kind.replaceAll("_", " ")}.`,
     changes: Object.entries(args).map(([key, value]) => `${titleCase(key)} · ${typeof value === "string" ? value : JSON.stringify(value)}`),
-    connected: true,
   };
 }
 
@@ -59,7 +57,7 @@ function caseView(row, people, approvals, details) {
     idle ? "Ready for a message" : "Calyx is working";
   return {
     id: row.id, title: row.title, owner: row.requester_id, ownerProfile: people.find(person => person.id === row.requester_id),
-    updated: timestamp(row.updated_at), spend: (row.cost_nanos || 0) / 1e6, connected: true,
+    updated: timestamp(row.updated_at), spend: (row.cost_nanos || 0) / 1e6,
     type: categories[classification.type] || "Unclassified", reason: classification.reasoning || row.problem,
     stage: titleCase(row.phase), phase, waiting, waitingText, approvalId: approval?.id,
     failed: lastRun?.payload.status === "failed" && row.status === "active" ? lastRun.payload.reason : "",
@@ -82,7 +80,7 @@ async function loadWorkspace(actor, caseId, screen, people, signal) {
   ]);
   const reviews = approvals.map(row => approvalView(row, people));
   const result = {
-    connected: true, people, approvals: reviews, clock: timestamp(clock.time), metrics, cases: rows.map(row => caseView(row, people, reviews)),
+    people, approvals: reviews, clock: timestamp(clock.time), metrics, cases: rows.map(row => caseView(row, people, reviews)),
     reminders: notices.filter(row => /waiting for your decision|still blocked/.test(row.message)).map(row => ({
       approvalId: row.id, caseId: row.case_id, role: actor, text: row.message, time: timestamp(row.created_at),
     })),
@@ -118,7 +116,6 @@ export function useConnectedWorkspace(actor, caseId, screen) {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!connected) return;
     const controller = new AbortController();
     api(firstRequester, "/users", { signal: controller.signal })
       .then(rows => setDirectory({ people: rows.map(profile), error: "" }))
@@ -127,7 +124,7 @@ export function useConnectedWorkspace(actor, caseId, screen) {
   }, []);
   const scope = actor + ":" + caseId + ":" + screen;
   useEffect(() => {
-    if (!connected || !actor || !directory.people.length || ["/", "/account", "/workspaces/new"].includes(screen)) return;
+    if (!actor || !directory.people.length || ["/", "/account", "/workspaces/new"].includes(screen)) return;
     const controller = new AbortController();
     let timer;
     async function poll() {
@@ -171,6 +168,6 @@ export async function sendAction(action) {
     case "lesson":
       return post("/lessons/" + id, { approved });
     default:
-      throw new Error("This control is available in the standalone demo.");
+      throw new Error("This workspace action is unavailable.");
   }
 }

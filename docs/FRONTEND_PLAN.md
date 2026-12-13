@@ -1,5 +1,7 @@
 # Calyx standalone frontend plan
 
+This records the original frontend milestones. The current Calyx application uses the Triage OS API by default, including the Vite preview. See [local setup](SETUP.md) for the current run instructions.
+
 Build a standalone Calyx demo from the supplied [HTML references](../frontend-inspo/) and [UI design brief](UI_DESIGN.md). The result should let a reviewer enter the demo, start an investigation, follow a case, and review an approval without running the platform backend.
 
 ## Agreed user flow

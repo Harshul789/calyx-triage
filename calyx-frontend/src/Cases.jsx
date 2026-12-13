@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
-import { EXAMPLES, canDecide, canSeeCase, demoTime, hasCaseFile, person, waitingLabel } from "./demo.js";
+import { EXAMPLES, canDecide, demoTime, hasCaseFile } from "./workspace.js";
 
 function readRemovedChats(key) {
   try {
@@ -17,8 +17,7 @@ function RecentChats({ state, actor, active, newChat }) {
   const [lastRemoved, setLastRemoved] = useState(null);
   const [showFiles, setShowFiles] = useState(false);
   const label = showFiles ? "Case files" : "Recent chats";
-  const rows = state.cases.filter(record => canSeeCase(record, actor) &&
-    (showFiles ? hasCaseFile(record) : !removed.includes(record.id)))
+  const rows = state.cases.filter(record => showFiles ? hasCaseFile(record) : !removed.includes(record.id))
     .toSorted((a, b) => b.updated - a.updated).slice(0, 10);
   function updateRemoved(id, hide) {
     const ids = new Set([...removed, ...readRemovedChats(key)]);
@@ -44,12 +43,12 @@ function RecentChats({ state, actor, active, newChat }) {
       {rows.map(record => <div className="recent-entry" key={record.id}>
         <Link to={(showFiles ? "/cases/" : "/workspace/") + record.id} className="recent-row"
           aria-current={!showFiles && active === record.id ? "page" : undefined}>
-          <div><small>{record.connected ? record.id.slice(0, 8) : record.id}</small>
+          <div><small>{record.id.slice(0, 8)}</small>
             <Badge tone={record.phase === "closed" ? "green" : "neutral"}>
               {record.phase === "closed" ? "Closed" : hasCaseFile(record) ? record.type : "Intake"}
             </Badge>
           </div>
-          <strong>{record.title}</strong><small>{waitingLabel(record)}</small>
+          <strong>{record.title}</strong><small>{record.waitingText}</small>
         </Link>
         {!showFiles && <button type="button" className="icon-button remove-chat"
           aria-label={"Delete chat: " + record.title} title="Remove from recent chats"
@@ -72,7 +71,7 @@ export function Start({ state, actor, dispatch }) {
     event.preventDefault();
     if (!text.trim() || submitted.current) return;
     submitted.current = true;
-    const result = await dispatch({ type: "start", actor, id: "CLX-" + state.nextCase, text, now: Date.now() });
+    const result = await dispatch({ type: "start", actor, text });
     if (result) navigate("/workspace/" + result.id);
     else submitted.current = false;
   }
@@ -110,31 +109,30 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
     }
     previous.current = record.messages.length;
   }, [record.messages.length]);
-  const canReply = record.waiting === "requester" && (record.connected ||
-    (actor === record.owner && ["clarify", "review", "retry"].includes(record.phase)));
+  const canReply = record.waiting === "requester";
   async function send(event) {
     event.preventDefault();
     if (!canReply || !reply.trim()) return;
-    const result = await dispatch({ type: "reply", actor, caseId: record.id, text: reply, now: Date.now() });
+    const result = await dispatch({ type: "reply", actor, caseId: record.id, text: reply });
     if (result) setReply("");
   }
   return <section className="conversation panel" aria-labelledby="conversation-heading">
     <header className="panel-title chat-header">
       <div>{workspace ? <><p className="eyebrow">Connected workspace</p>
         <h1 id="conversation-heading">{record.title}</h1></> : <h2 id="conversation-heading">Conversation</h2>}
-        <p>{waitingLabel(record)}</p></div>
+        <p>{record.waitingText}</p></div>
       {workspace && hasCaseFile(record) && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
     </header>
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
-        <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : (entry.profile || record.ownerProfile || person(record.owner))?.initials}</span>
+        <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : (entry.profile || record.ownerProfile)?.initials}</span>
         <div className="message-body">
-          <strong>{entry.role === "agent" ? "Calyx" : (entry.profile || record.ownerProfile || person(record.owner))?.name || "Requester"}</strong>
+          <strong>{entry.role === "agent" ? "Calyx" : (entry.profile || record.ownerProfile)?.name || "Requester"}</strong>
           <p>{entry.text}</p>
         </div>
       </article>)}
       {record.waiting === "agent" && <div className="thinking" role="status">
-        {record.phase === "new" ? "Reading the report…" : "Checking the demo evidence…"}</div>}
+        Waiting for Gemini…</div>}
     </div>
     {action && <div className="conversation-action">{action}</div>}
     <form className="reply-form" onSubmit={send}>
@@ -149,7 +147,7 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
 
 export function ApprovalDetail({ approval, record, actor, dispatch, inline = false }) {
   const [comment, setComment] = useState("");
-  const reviewer = approval.reviewerName || person(approval.role)?.role;
+  const reviewer = approval.reviewerName;
   return <article className={"approval-detail " + (inline ? "inline" : "panel")}>
     <div className="approval-detail-head">
       <div><p className="eyebrow">{approval.kind} · {approval.caseId}</p><h2>{approval.title}</h2></div>
@@ -169,7 +167,7 @@ export function ApprovalDetail({ approval, record, actor, dispatch, inline = fal
       </div>
     </div> : <p className="approval-note">
       {approval.status === "pending" ? "Waiting on " + reviewer :
-        "Decision recorded by " + (approval.decidedByName || person(approval.decidedBy)?.name || "the reviewer")}
+        "Decision recorded by " + (approval.decidedByName || "the reviewer")}
       {approval.comment ? " · " + approval.comment : ""}
     </p>}
   </article>;
@@ -213,9 +211,9 @@ function CaseDetails({ state, record, actor, dispatch }) {
     <Tabs items={CASE_TABS} active={tab} change={changeTab} label="Case details" />
     <div className="details-body" role="tabpanel" id={tab + "-panel"} aria-labelledby={tab + "-tab"} tabIndex={0}>
       {tab === "overview" && <>
-        <div className="detail-block"><h3>Current stage</h3><Badge tone="violet">{record.stage}</Badge><p>{waitingLabel(record)}</p></div>
+        <div className="detail-block"><h3>Current stage</h3><Badge tone="violet">{record.stage}</Badge><p>{record.waitingText}</p></div>
         <div className="detail-block"><h3>Classification</h3><Badge>{record.type}</Badge><p>{record.reason}</p></div>
-        {["product", "product-owner", "admin"].includes(actor) && <form className="correction" onSubmit={async event => {
+        {["product-owner", "admin"].includes(actor) && <form className="correction" onSubmit={async event => {
           event.preventDefault();
           if (await dispatch({ type: "classify", caseId: record.id, actor, value: kind, reason })) {
             setKind("");
@@ -226,9 +224,9 @@ function CaseDetails({ state, record, actor, dispatch }) {
             <option value="">Choose a type</option>
             {["Bug", "Feature", "Configuration", "Explanation"].map(value => <option key={value}>{value}</option>)}
           </select>
-        </label>{state.connected && <label>Reason
+        </label><label>Reason
           <input value={reason} maxLength={600} onChange={event => setReason(event.target.value)} />
-        </label>}<Button type="submit" variant="secondary" disabled={!kind || (state.connected && !reason.trim())}>Update</Button></form>}
+        </label><Button type="submit" variant="secondary" disabled={!kind || !reason.trim()}>Update</Button></form>}
       </>}
       {tab === "evidence" && (record.facts.length ? <>
         {record.facts.map((fact, index) => <div className="detail-block" key={index}><h3>Observed fact</h3><p>{fact.text}</p><small>Source · {fact.source}</small></div>)}
@@ -257,7 +255,7 @@ export function CaseRoom({ state, record, actor, dispatch }) {
         <Link to="/start" className="subtle-link"><Icon name="back" /> Cases</Link>
         <p className="eyebrow">{record.id}</p>
         <h1>{record.title}</h1>
-        <div className="case-tags"><Badge>{record.type}</Badge><Badge tone="violet">{record.stage}</Badge><Badge>{waitingLabel(record)}</Badge></div>
+        <div className="case-tags"><Badge>{record.type}</Badge><Badge tone="violet">{record.stage}</Badge><Badge>{record.waitingText}</Badge></div>
       </div>
     </div>
     <div className="case-grid"><Conversation record={record} actor={actor} dispatch={dispatch}
