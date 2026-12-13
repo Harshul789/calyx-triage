@@ -1,0 +1,19 @@
+--- a/app/static/app.js
++++ b/app/static/app.js
+@@ -78,4 +78,4 @@
+ 
+-function loadKpis() {
+-  loadSection("kpi-content", apiPath("kpis", { date: date.value, branch: branch.value }), renderKpis);
++function loadKpis(date) {
++  loadSection("kpi-content", apiPath("kpis", { date }), renderKpis);
+ }
+@@ -242,3 +242,3 @@
+ function refreshDate() {
+-  loadKpis();
++  loadKpis(date.value);
+   loadDaily();
+@@ -250,3 +250,3 @@
+ function refreshBranch() {
+-  loadKpis();
++  loadKpis(date.value);
+   loadDaily();

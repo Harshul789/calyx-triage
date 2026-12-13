@@ -1,0 +1,14 @@
+--- a/app/dashboard.py
++++ b/app/dashboard.py
+@@ -1,2 +1,2 @@
+-from datetime import timedelta
++from datetime import UTC, timedelta
+ from time import perf_counter
+@@ -9,5 +9,5 @@
+     timer = perf_counter()
+-    bounds = day_bounds(start, end, zone)
++    bounds = day_bounds(start, end, UTC)
+     rows = db.execute("""
+-        SELECT date(p.paid_at_utc, '+330 minutes') AS day, SUM(p.amount) AS total, COUNT(*) AS count
++        SELECT date(p.paid_at_utc) AS day, SUM(p.amount) AS total, COUNT(*) AS count
+         FROM payments p JOIN loans l ON l.id = p.loan_id JOIN branches b ON b.id = l.branch_id

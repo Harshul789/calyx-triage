@@ -1,0 +1,16 @@
+app:
+  port: 8100
+  db_path: data/collections.db
+  log_path: logs/app.log
+business:
+  timezone: Asia/Kolkata
+dialer:
+  calling_window_start: "08:00"
+  calling_window_end: "19:00"
+  callback_window_end: "21:00"
+dnd:
+  lookup_latency_ms: 50
+whatsapp:
+  reminder_template: payment_reminder_v3
+ledger:
+  page_size: 20

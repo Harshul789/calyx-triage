@@ -1,0 +1,9 @@
+--- a/app/static/app.js
++++ b/app/static/app.js
+@@ -179,5 +179,3 @@
+ function compareLeaderboard(left, right, key) {
+-  if (key === "name") return left.name.localeCompare(right.name);
+-  const field = key === "talk_time" ? "talk_time_sec" : key;
+-  return left[field] - right[field];
++  return leaderboardCell(left, key).localeCompare(leaderboardCell(right, key));
+ }

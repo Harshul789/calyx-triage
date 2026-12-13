@@ -1,0 +1,20 @@
+--- a/app/static/styles.css
++++ b/app/static/styles.css
+@@ -24,4 +24,5 @@
+ .panel { min-width: 0; padding: 19px 21px; }
+-.kpi-row { display: flex; flex-wrap: wrap; gap: 14px; }
+-.kpi-tile { flex: 1 1 190px; min-width: 0; padding: 18px; border-top: 3px solid #48828b; }
++.kpi-row { display: flex; flex-wrap: nowrap; gap: 14px; }
++.kpi-tile { flex: 1 1 190px; min-width: 320px; padding: 18px; border-top: 3px solid #48828b; }
++.kpi-tile--compact { padding: 4px; }
+ .metric-label { color: var(--muted); font-size: .83rem; font-weight: 600; }
+--- a/app/static/app.js
++++ b/app/static/app.js
+@@ -89,4 +89,5 @@
+   ];
+-  target.innerHTML = '<div class="kpi-row">' + tiles.map(([label, value]) =>
+-    '<article class="kpi-tile"><span class="metric-label">' + label +
++  target.innerHTML = '<div class="kpi-row">' + tiles.map(([label, value], index) =>
++    '<article class="kpi-tile' + (index === 3 ? ' kpi-tile--compact' : '') +
++    '"><span class="metric-label">' + label +
+     '</span><strong class="metric-value">' + value + "</strong></article>").join("") + "</div>";

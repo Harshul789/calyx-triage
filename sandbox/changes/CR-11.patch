@@ -1,0 +1,12 @@
+--- a/app/static/app.js
++++ b/app/static/app.js
+@@ -84,3 +84,3 @@
+   const tiles = [
+-    ["Today's Collection", formatINR(data.today_collection)],
++    ["Today's Collection", String(data.today_collection)],
+     ["Collection Efficiency", data.collection_efficiency + "%"],
+@@ -208,3 +208,3 @@
+     "</td><td>" + escapeHTML(row.kind) +
+-    '</td><td class="numeric">' + formatINR(row.amount) + "</td><td>" + escapeHTML(row.description) + "</td></tr>";
++    '</td><td class="numeric">' + String(row.amount) + "</td><td>" + escapeHTML(row.description) + "</td></tr>";
+ }

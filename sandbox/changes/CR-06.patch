@@ -1,0 +1,7 @@
+--- a/app/ledger.py
++++ b/app/ledger.py
+@@ -24,3 +24,3 @@
+         """, params).fetchone()
+-    offset = (page - 1) * page_size
++    offset = 0 if page == 1 else (page - 1) * page_size + 1
+     rows = db.execute(LEDGER_ROWS + """

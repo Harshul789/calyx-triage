@@ -1,0 +1,9 @@
+--- a/app/dashboard.py
++++ b/app/dashboard.py
+@@ -38,5 +38,3 @@
+ def net_collections(db, start, end, branch, zone, log):
+-    payments = payment_sums(db, start, end, branch, zone, log)
+-    reversals = reversal_sums(db, start, end, branch, zone, log)
+-    return {day: payments.get(day, 0) - reversals.get(day, 0) for day in payments.keys() | reversals.keys()}
++    return payment_sums(db, start, end, branch, zone, log)
+ 

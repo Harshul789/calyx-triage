@@ -1,0 +1,11 @@
+--- a/app/dashboard.py
++++ b/app/dashboard.py
+@@ -53,5 +53,5 @@
+     due = db.execute("""
+-        SELECT COALESCE(SUM(l.emi_amount), 0) FROM loans l JOIN branches b ON b.id = l.branch_id
+-        WHERE l.status = 'active' AND l.emi_due_day <= ? AND (? IS NULL OR b.name = ?)
+-        """, (day.day, branch, branch)).fetchone()[0]
++        SELECT COALESCE(SUM(l.outstanding_amount), 0) FROM loans l JOIN branches b ON b.id = l.branch_id
++        WHERE l.status = 'active' AND (? IS NULL OR b.name = ?)
++        """, (branch, branch)).fetchone()[0]
+     return round(100 * month_total / due, 2) if due else 0

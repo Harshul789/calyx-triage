@@ -1,0 +1,8 @@
+--- a/app/dialer.py
++++ b/app/dialer.py
+@@ -10,4 +10,3 @@
+     start = time.fromisoformat(config["calling_window_start"])
+-    end_key = "callback_window_end" if call_type == "customer_callback" else "calling_window_end"
+-    end = time.fromisoformat(config[end_key])
++    end = time.fromisoformat(config["calling_window_end"])
+     return start <= at < end

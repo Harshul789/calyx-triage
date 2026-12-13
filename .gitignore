@@ -1,0 +1,7 @@
+/.runtime/
+/.env
+/cases/
+/sandbox/logs/
+__pycache__/
+.pytest_cache/
+pytest-cache-files-*/

@@ -1,0 +1,52 @@
+- id: CR-01
+  message: "refactor(dashboard): normalise timestamps to UTC for consistency"
+  author: Ravi K
+  date: "2026-11-03"
+- id: CR-02
+  message: "perf(dashboard): drop reversals join from daily totals query"
+  author: Ravi K
+  date: "2026-11-05"
+- id: CR-03
+  message: "refactor(dialer): simplify calling window check"
+  author: Meera S
+  date: "2026-11-07"
+- id: CR-04
+  message: "chore(config): switch reminder template to v2 copy"
+  author: Arjun P
+  date: "2026-11-10"
+- id: CR-05
+  message: "feat(kpi): base efficiency on portfolio outstanding"
+  author: Ravi K
+  date: "2026-11-12"
+- id: CR-06
+  message: "fix(ledger): avoid duplicate row at page boundary"
+  author: Divya N
+  date: "2026-11-14"
+- id: CR-07
+  message: "refactor(ui): generic table sorter for leaderboard"
+  author: Kiran T
+  date: "2026-11-17"
+- id: CR-08
+  message: "refactor(ui): extract KPI loader"
+  author: Kiran T
+  date: "2026-11-19"
+- id: CR-09
+  message: "feat(reports): show agent names in DPD buckets"
+  author: Divya N
+  date: "2026-11-21"
+- id: CR-10
+  message: "refactor(dialer): move DND check to helper"
+  author: Meera S
+  date: "2026-11-24"
+- id: CR-11
+  message: "refactor(ui): simplify tile rendering"
+  author: Kiran T
+  date: "2026-11-25"
+- id: CR-12
+  message: "style: new brand colour for primary actions"
+  author: Kiran T
+  date: "2026-11-26"
+- id: CR-13
+  message: "style: tidy KPI tile spacing"
+  author: Kiran T
+  date: "2026-11-28"

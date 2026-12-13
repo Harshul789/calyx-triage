@@ -1,0 +1,28 @@
+--- a/app/reports.py
++++ b/app/reports.py
+@@ -4,5 +4,6 @@
+ def dpd_buckets(db, branch):
++    agents_by_id = {row["id"]: row["name"] for row in db.execute("SELECT id, name FROM agents")}
+     loans = db.execute("""
+-        SELECT l.dpd, l.outstanding_amount, l.agent_id, a.name AS agent_name
+-        FROM loans l JOIN branches b ON b.id = l.branch_id LEFT JOIN agents a ON a.id = l.agent_id
++        SELECT l.dpd, l.outstanding_amount, l.agent_id
++        FROM loans l JOIN branches b ON b.id = l.branch_id
+         WHERE l.status = 'active' AND (? IS NULL OR b.name = ?)
+@@ -16,3 +17,3 @@
+         bucket["outstanding"] += loan["outstanding_amount"]
+-        bucket["agents"].add(loan["agent_name"] or "Unassigned")
++        bucket["agents"].add(agents_by_id[loan["agent_id"]])
+     return [{**bucket, "agents": sorted(bucket["agents"])} for bucket in buckets]
+--- a/app/static/app.js
++++ b/app/static/app.js
+@@ -159,4 +159,7 @@
+ 
+-function loadDpd() {
+-  loadSection("dpd-content", apiPath("dpd-buckets", { branch: branch.value }), renderDpd);
++async function loadDpd() {
++  const target = element("dpd-content");
++  showStatus(target, "Loading…", "loading");
++  const rows = await request(apiPath("dpd-buckets", { branch: branch.value }));
++  renderDpd(target, rows);
+ }

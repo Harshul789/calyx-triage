@@ -1,0 +1,10 @@
+--- a/app/dialer.py
++++ b/app/dialer.py
+@@ -16,3 +16,6 @@
+ def is_dnd(db, phone, latency_ms):
+-    return dnd_registry.lookup_phone(db, phone, latency_ms)
++    for row_id in dnd_registry.row_ids(db, latency_ms):
++        if dnd_registry.phone_by_id(db, row_id, latency_ms) == phone:
++            return True
++    return False
+ 

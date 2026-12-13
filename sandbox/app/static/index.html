@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collections Ops Console</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="header-content">
+      <h1>Collections Ops Console</h1>
+      <div class="filters">
+        <label>Branch <select id="branch"><option value="">All branches</option></select></label>
+        <label>Date <input id="date" type="date" value="2026-12-10"></label>
+        <span class="timezone">IST</span>
+      </div>
+    </div>
+  </header>
+  <main class="workspace">
+    <p id="meta-error" class="status error" role="alert" hidden></p>
+    <section id="kpis" aria-label="Key metrics"><div id="kpi-content"></div></section>
+    <div class="panels">
+      <section class="panel" id="daily">
+        <h2>Daily collections</h2>
+        <div id="daily-content"></div>
+      </section>
+      <section class="panel" id="dialer">
+        <h2>Dialer</h2>
+        <form id="call-form" class="form-grid">
+          <label class="full">Loan <select id="call-loan" required></select></label>
+          <label>Call type <select id="call-type">
+            <option value="collection">Collection</option>
+            <option value="customer_callback">Customer callback</option>
+          </select></label>
+          <label>Simulated time <input id="call-time" type="time" required></label>
+          <button class="btn-primary" type="submit">Call</button>
+        </form>
+        <div id="call-content" aria-live="polite"></div>
+      </section>
+      <section class="panel" id="whatsapp">
+        <h2>WhatsApp reminders</h2>
+        <form id="reminder-form" class="inline-form">
+          <label>Loan <select id="reminder-loan" required></select></label>
+          <button class="btn-primary" type="submit">Send reminder</button>
+        </form>
+        <div id="reminder-status" aria-live="polite"></div>
+        <div id="whatsapp-content"></div>
+      </section>
+      <section class="panel" id="dpd">
+        <h2>Overdue by DPD bucket</h2>
+        <div id="dpd-content"></div>
+      </section>
+    </div>
+    <section class="panel" id="leaderboard">
+      <h2>Agent leaderboard</h2>
+      <div id="leaderboard-content"></div>
+    </section>
+    <section class="panel" id="ledger">
+      <div class="section-heading">
+        <h2>Payments ledger</h2>
+        <label class="search">Search <input id="ledger-search" type="search" placeholder="Customer or loan ID"></label>
+      </div>
+      <div id="ledger-content"></div>
+    </section>
+  </main>
+  <dialog id="customer-drawer" aria-labelledby="customer-heading">
+    <div class="section-heading"><h2 id="customer-heading">Customer detail</h2>
+      <form method="dialog"><button aria-label="Close customer detail">Close</button></form>
+    </div>
+    <div id="customer-content"></div>
+  </dialog>
+</body>
+</html>

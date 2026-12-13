@@ -1,0 +1,7 @@
+--- a/config.yaml
++++ b/config.yaml
+@@ -13,3 +13,3 @@
+ whatsapp:
+-  reminder_template: payment_reminder_v3
++  reminder_template: payment_reminder_v2
+ ledger:
