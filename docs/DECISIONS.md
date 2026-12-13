@@ -61,3 +61,10 @@
 
 - Built four React screens for cases, approvals, insights, and knowledge. The case workspace combines conversation, record, timeline and delivery details. Approval cards expose the exact proposed action before the operator decides.
 - Served the production build from the localhost API origin. The client uses the case event stream for updates and the same role-scoped endpoints as other clients.
+
+## Phase 11
+
+- Added an integration test that drives a cosmetic issue through the actual policy gate, passing tests, exact PR approval, deployment and requester confirmation in a temporary sandbox. Restart is simulated in the integration harness.
+- Required supervisor read-back before modifying the live sandbox Git checkout. A bug confirmation uses a reproduction check newer than its most recent delivery or reopening.
+- Added a bounded synthetic dialer probe and a read-only provider template lookup. They support diagnosis without writing WhatsApp delivery records.
+- Documented the five walkthrough scenarios and recorded a short tour of the live UI. The live evaluation report only credits observed intake and does not report end-to-end Gemini resolutions.

@@ -92,17 +92,33 @@ class Sandbox:
                 raise ValueError(f"Read-only query refused or invalid: {error}") from None
             return {"rows": rows[:40], "truncated": len(rows) > 40}
 
-    def call(self, path, params=None):
-        if not GET_PATHS.fullmatch(path):
-            raise ValueError("Only registered read-only API paths are available.")
+    def _send(self, method, path, **kwargs):
         try:
             with httpx.Client(timeout=8, follow_redirects=False, trust_env=False) as client:
-                response = client.get(self.origin + path, params=params)
+                response = client.request(method, self.origin + path, **kwargs)
         except httpx.HTTPError as error:
             raise ValueError(f"Sandbox request failed ({type(error).__name__}).") from None
         if response.status_code == 200:
             return {"status": 200, "body": response.json()}
         return {"status": response.status_code, "body": response.text[:300]}
+
+    def call(self, path, params=None):
+        if not GET_PATHS.fullmatch(path):
+            raise ValueError("Only registered read-only API paths are available.")
+        return self._send("GET", path, params=params)
+
+    def simulate_dialer(self, loan_id, call_type, at):
+        if (not re.fullmatch(r"LN-[0-9]{1,8}", loan_id) or call_type not in ("collection", "customer_callback")
+                or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", at)):
+            raise ValueError("Choose a synthetic loan, call type and explicit IST time.")
+        return self._send("POST", "/api/dialer/call", json={"loan_id": loan_id, "call_type": call_type, "at": at})
+
+    def approved_templates(self):
+        path = self.root / "data" / "provider_state.json"
+        if path.resolve() != path:
+            raise ValueError("Provider data must belong to the registered sandbox.")
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return {"approved_templates": state["approved_templates"]}
 
     def history(self, mode, path):
         self.path(path, source=True)

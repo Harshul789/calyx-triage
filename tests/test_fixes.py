@@ -75,3 +75,15 @@ def test_python_edits_require_isolated_runner(product, monkeypatch):
     with pytest.raises(ValueError, match="isolated test runner"):
         service.tests(case, attempt)
     assert (root / "app/main.py").read_text().strip() == "value = 1"
+
+
+def test_synthetic_probes_use_only_the_registered_paths(product, monkeypatch):
+    _, _, _, root = product
+    sandbox = Sandbox(root)
+    monkeypatch.setattr(sandbox, "_send", lambda *args, **kwargs: (args, kwargs))
+    route, data = sandbox.simulate_dialer("LN-1001", "collection", "19:30")
+    assert route == ("POST", "/api/dialer/call") and data["json"]["at"] == "19:30"
+    with pytest.raises(ValueError, match="explicit IST"):
+        sandbox.simulate_dialer("LN-1001", "collection", "now")
+    (root / "data/provider_state.json").write_text('{"approved_templates":["payment_reminder_v3"]}', encoding="utf-8")
+    assert sandbox.approved_templates()["approved_templates"] == ["payment_reminder_v3"]

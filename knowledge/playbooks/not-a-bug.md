@@ -1,6 +1,6 @@
 ---
 name: not_a_bug
-tools: [record_fact, read_file, search_knowledge, propose_wiki_update, ask_user, send_update, propose_transition, escalate]
+tools: [record_fact, read_file, search_knowledge, simulate_dialer, propose_wiki_update, ask_user, send_update, propose_transition, escalate]
 transitions:
   validation: allowed
 ---

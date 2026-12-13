@@ -12,6 +12,7 @@ class Deployer:
     def __init__(self, settings, restart=None):
         self.runtime = settings.runtime
         self.root = self.runtime / "sandbox"
+        self.supervised = restart is None
         self.restart = restart or self.restart_supervised
 
     def restart_supervised(self, commit):
@@ -34,6 +35,13 @@ class Deployer:
         if git(self.root, "status", "--porcelain"):
             raise ValueError("The sandbox checkout is dirty.")
         current = git(self.root, "rev-parse", "HEAD")
+        if self.supervised:
+            status = self.runtime / "sandbox-status.json"
+            if not status.is_file():
+                raise ValueError("Start the sandbox supervisor before deploying.")
+            observed = json.loads(status.read_text(encoding="utf-8"))
+            if not observed.get("ok") or observed.get("commit") != current:
+                raise ValueError("The supervisor has not confirmed the current sandbox revision.")
         if current == commit:
             self.restart(commit)
             return commit
@@ -46,6 +54,9 @@ class Deployer:
             self.restart(commit)
         except (ValueError, OSError) as error:
             git(self.root, "revert", "--no-edit", commit)
-            self.restart(git(self.root, "rev-parse", "HEAD"))
+            try:
+                self.restart(git(self.root, "rev-parse", "HEAD"))
+            except (ValueError, OSError) as rollback_error:
+                raise ValueError(f"Sandbox commit reverted. Restart of the restored version failed: {rollback_error}") from None
             raise ValueError(f"Deployment failed and the sandbox commit was reverted: {error}") from None
         return commit

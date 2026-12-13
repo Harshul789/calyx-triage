@@ -1,6 +1,6 @@
 ---
 name: config_change
-tools: [record_fact, read_config, search_logs, sandbox_revision, propose_config_change, ask_user, send_update, propose_transition, escalate]
+tools: [record_fact, read_config, search_logs, approved_templates, sandbox_revision, propose_config_change, ask_user, send_update, propose_transition, escalate]
 transitions:
   validation: approved
 ---

@@ -29,4 +29,10 @@ def tools(settings):
                          arguments({"path": TEXT, "params": {"type": "object",
                                    "additionalProperties": {"type": ["string", "integer"]}}}, ["path"]),
                          evidence(lambda args: sandbox.call(args["path"], args.get("params")))),
+        "simulate_dialer": Tool("Simulate a call permission check with a synthetic loan and explicit IST time.",
+                                arguments({"loan_id": TEXT, "call_type": {
+                                    "type": "string", "enum": ["collection", "customer_callback"]}, "at": TEXT}),
+                                evidence(lambda args: sandbox.simulate_dialer(**args))),
+        "approved_templates": Tool("Read provider-approved identifiers from the local mock without sending a message.",
+                                   arguments({}), evidence(lambda _: sandbox.approved_templates())),
     }

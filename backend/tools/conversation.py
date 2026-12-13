@@ -29,6 +29,6 @@ def tools():
             arguments({"questions": {"type": "array", "items": TEXT, "minItems": 1, "maxItems": 3}}),
             ask_user, check_questions, ends_run=True,
         ),
-        "send_update": Tool("Send a concise progress message to the requester.",
+        "send_update": Tool("Send interim progress while handling a case. Use the final answer for a completed summary.",
                             arguments({"text": TEXT}), send_update),
     }

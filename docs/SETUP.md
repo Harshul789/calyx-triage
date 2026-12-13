@@ -6,11 +6,16 @@ Run the commands below from the workspace root using Windows PowerShell and Pyth
 python -m venv .runtime/venv
 $python = '.runtime/venv/Scripts/python.exe'
 & $python -m pip install -r requirements.txt
+Set-Location frontend
+npm ci
+npm run build
+Set-Location ..
 & $python -m backend.cli init
-& $python -m backend.cli ping --mode fake
+& $python sandbox/scripts/build.py
+& $python scripts/start_all.py --api
 ```
 
-For the live intake demo, set `GOOGLE_API_KEY` in the local `.env` or in the environment. Use synthetic reports with Gemini.
+Open http://127.0.0.1:8200 for Triage OS and http://127.0.0.1:8100 for the Collections Ops Console. Run the CLI in a second terminal while the supervisor is running. Set `GOOGLE_API_KEY` in the local `.env` or the environment for Gemini. Use synthetic reports.
 
 ```powershell
 & $python -m backend.cli ping
@@ -21,7 +26,7 @@ For the live intake demo, set `GOOGLE_API_KEY` in the local `.env` or in the env
 & $python -m backend.cli cost
 ```
 
-Use the returned case ID in place of `CASE_ID`. The Markdown view is also available under `cases/<case-id>/case.md`. The current CLI covers intake, case memory, the execution gate, and model accounting. Full workflow transitions and approvals belong to Phase 3.
+Use the returned case ID in place of `CASE_ID`. The Markdown view is also available under `cases/<case-id>/case.md`. Run `& $python -m backend.cli work --case CASE_ID --limit 6` to process queued phases from the CLI. The supervisor is required for an approved deployment to the sandbox.
 
 Run local tests without calling Gemini.
 
@@ -30,3 +35,14 @@ Run local tests without calling Gemini.
 ```
 
 Use the [sandbox instructions](../sandbox/README.md) to run the Collections Ops Console. To reset generated cases and knowledge and rebuild the sandbox, stop the sandbox server and run `& $python scripts/reset_all.py`. The reset preserves the model spend ledger.
+
+## Testing candidate Python
+
+Set `TRIAGE_ISOLATED_TEST_RUNNER` to the absolute path of a trusted executable if you have an isolated runner available. It receives the candidate worktree path as its only argument and returns the test result as its exit code. Configure it to copy only the candidate source into a disposable environment and to deny access to platform files, secrets, and external network connections. Static changes can run the trusted baseline backend tests without this setting.
+
+## Capture the interface walkthrough
+
+```powershell
+& $python -m pip install imageio-ffmpeg==0.8.2
+& $python scripts/capture_demo.py
+```

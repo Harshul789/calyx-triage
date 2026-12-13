@@ -40,7 +40,8 @@ def confirm(workflow, case_id, actor, accepted, detail):
         if accepted and case_type == "bug":
             check = db.execute("""
                 SELECT payload FROM events WHERE case_id=? AND type='reproduction_checked' AND id > COALESCE(
-                  (SELECT MAX(id) FROM events WHERE case_id=? AND type='validation_failed'), 0
+                  (SELECT MAX(id) FROM events WHERE case_id=? AND type IN
+                    ('validation_failed','case_reopened','approved','delivery_ready')), 0
                 ) ORDER BY id DESC LIMIT 1
                 """, (case_id, case_id)).fetchone()
             if not check or not json.loads(check["payload"])["passed"]:
