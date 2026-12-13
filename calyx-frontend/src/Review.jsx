@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { ApprovalDetail } from "./Cases.jsx";
+import { useApprovalTimeline } from "./connected.js";
+import { approvalProgress } from "./approvalProgress.js";
 import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
 import { demoTime, money } from "./workspace.js";
 
-const REVIEW_TABS = [["mine", "Waiting on me"], ["all", "All open"], ["reminders", "Reminders"]];
+const REVIEW_TABS = [["mine", "Waiting on me"], ["all", "All open"], ["decisions", "Decisions"], ["reminders", "Reminders"]];
 const INSIGHTS_TABS = [["quality", "Quality"], ["spend", "Spend"], ["learning", "Learning"], ["controls", "Controls"]];
 
 export function Approvals({ state, actor, dispatch }) {
@@ -12,11 +14,17 @@ export function Approvals({ state, actor, dispatch }) {
   const approvalId = new URLSearchParams(search).get("review");
   const caseFor = id => state.cases.find(record => record.id === id);
   const visible = state.approvals.filter(item => caseFor(item.caseId));
-  const rows = visible.filter(item => item.status === "pending" && (tab === "all" || item.role === actor));
+  const decisions = visible.filter(item => item.status !== "pending");
+  const rows = tab === "decisions" ? decisions : visible.filter(item => item.status === "pending" && (tab === "all" || item.role === actor));
   const reminders = state.reminders.filter(item => item.role === actor && caseFor(item.caseId));
-  const selected = visible.find(item => item.id === approvalId) || rows[0];
+  const selected = visible.find(item => item.id === approvalId) || rows[0] || decisions.find(item => item.decidedBy === actor);
+  const timeline = useApprovalTimeline(actor, tab === "reminders" ? null : selected?.caseId);
+  const progress = selected && approvalProgress(selected, timeline?.events || []);
   const counts = { mine: visible.filter(item => item.status === "pending" && item.role === actor).length,
-    all: visible.filter(item => item.status === "pending").length, reminders: reminders.length };
+    all: visible.filter(item => item.status === "pending").length, decisions: decisions.length, reminders: reminders.length };
+  function select(item) {
+    navigate("/approvals?review=" + item.id, { scroll: false });
+  }
   return <main className="app-width review-page" id="main">
     <div className="page-heading"><h1>Approvals</h1><p>Review proposed changes and decisions for {state.people.find(profile => profile.id === actor)?.name}.</p></div>
     <Tabs items={REVIEW_TABS.map(([id, title]) => [id, title + " (" + counts[id] + ")"])} active={tab} label="Approval queues"
@@ -31,14 +39,26 @@ export function Approvals({ state, actor, dispatch }) {
       </section> : <div className="approval-grid">
         <aside className="panel approval-list" aria-label="Approval list">
           {rows.length ? rows.map(item => <button type="button" className={"approval-row " + (selected?.id === item.id ? "selected" : "")}
-            key={item.id} onClick={() => navigate("/approvals?review=" + item.id, { scroll: false })}>
+            key={item.id} onClick={() => select(item)}>
             <span>{item.caseId} · {item.kind}</span><strong>{item.title}</strong>
-            <small>{item.reviewerName} · {item.created >= state.clock - 86_400_000 ? "Less than a day" : "Waiting " + Math.floor((state.clock - item.created) / 86_400_000) + "d"}</small>
-          </button>) : <Empty title={tab === "mine" ? "Nothing waiting on you" : "No open approvals"}>
-            {tab === "mine" ? "Open the full queue to see who is reviewing a case." : "New proposals will appear here."}
+            <small>{item.reviewerName} · {item.status === "pending" ? "Awaiting decision" : item.decidedByName || "Decision recorded"}</small>
+          </button>) : <Empty title={{ mine: "Nothing waiting on you", all: "No open approvals", decisions: "No decisions yet" }[tab]}>
+            {!selected && "New proposals will appear in the approval queue."}
           </Empty>}
         </aside>
-        {selected ? <ApprovalDetail key={selected.id} approval={selected} record={caseFor(selected.caseId)} actor={actor} dispatch={dispatch} />
+        {selected ? <ApprovalDetail key={selected.id} approval={selected} record={caseFor(selected.caseId)} actor={actor}
+          dispatch={action => { select(selected); return dispatch(action); }}>
+          <section className="approval-progress" aria-labelledby="approval-progress-heading">
+            <h3 id="approval-progress-heading">Case progress</h3>
+            <div aria-live="polite">
+              {timeline?.error ? <p className="muted">Couldn’t refresh case progress. {timeline.error}</p> : !timeline ? <p className="muted">Checking case progress…</p> :
+                <ol className="case-timeline">{progress.map(item => <li key={item.id}>
+                  <span className="timeline-dot" aria-hidden="true" />
+                  <div><strong>{item.title}</strong>{item.detail && <p>{item.detail}</p>}</div>
+                </li>)}</ol>}
+            </div>
+          </section>
+        </ApprovalDetail>
           : <section className="panel"><Empty title="Select an approval">Review the exact proposal before deciding.</Empty></section>}
       </div>}
     </div>

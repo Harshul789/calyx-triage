@@ -303,6 +303,8 @@ button.text-link, button.subtle-link { background: transparent; border: 0; paddi
 .approval-detail > p, .approval-detail li { font-size: .86rem; line-height: 1.48; }
 .approval-detail h3 { margin-top: 12px; }
 .approval-detail ul { margin: 6px 0 11px; }
+.approval-progress { margin-top: 16px; border-top: 1px solid var(--line); }
+.approval-progress .case-timeline li:last-child { border-bottom: 0; }
 .approval-actions { margin-top: 12px; display: grid; gap: 8px; }
 .approval-actions label { display: block; }
 .approval-actions label input { margin-top: 5px; }

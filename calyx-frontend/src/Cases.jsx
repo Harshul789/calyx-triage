@@ -170,13 +170,20 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
   </section>;
 }
 
-export function ApprovalDetail({ approval, record, actor, dispatch, inline = false }) {
+export function ApprovalDetail({ approval, record, actor, dispatch, inline = false, children }) {
   const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const reviewer = approval.reviewerName;
+  const statusLabels = { pending: "Pending", approved: "Approved · processing", executed: "Completed", failed: "Action failed", rejected: "Rejected" };
+  async function decide(approved) {
+    setSubmitting(true);
+    const result = await dispatch({ type: "decide", approvalId: approval.id, approved, actor, comment });
+    if (!result) setSubmitting(false);
+  }
   return <article className={"approval-detail " + (inline ? "inline" : "panel")}>
     <div className="approval-detail-head">
       <div><p className="eyebrow">{approval.kind} · {approval.caseId}</p><h2>{approval.title}</h2></div>
-      <Badge tone={approval.status === "approved" ? "green" : approval.status === "pending" ? "violet" : "amber"}>{approval.status}</Badge>
+      <Badge tone={["approved", "executed"].includes(approval.status) ? "green" : approval.status === "pending" ? "violet" : "amber"}>{statusLabels[approval.status] || approval.status}</Badge>
     </div>
     <p className="muted">{approval.why}</p>
     <h3>Proposed changes</h3>
@@ -187,14 +194,16 @@ export function ApprovalDetail({ approval, record, actor, dispatch, inline = fal
         <input maxLength={400} value={comment} onChange={event => setComment(event.target.value)} placeholder="Add a note to the timeline" />
       </label>
       <div className="action-buttons">
-        <Button variant="secondary" onClick={() => dispatch({ type: "decide", approvalId: approval.id, approved: false, actor, comment })}>Reject</Button>
-        <Button onClick={() => dispatch({ type: "decide", approvalId: approval.id, approved: true, actor, comment })}>Approve</Button>
+        <Button variant="secondary" disabled={submitting} onClick={() => decide(false)}>Reject</Button>
+        <Button disabled={submitting} onClick={() => decide(true)}>Approve</Button>
+        {submitting && <span role="status">Recording decision…</span>}
       </div>
     </div> : <p className="approval-note">
       {approval.status === "pending" ? "Waiting on " + reviewer :
         "Decision recorded by " + (approval.decidedByName || "the reviewer")}
       {approval.comment ? " · " + approval.comment : ""}
     </p>}
+    {children}
   </article>;
 }
 

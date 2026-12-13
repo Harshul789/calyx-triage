@@ -33,11 +33,34 @@ function approvalView(row, people) {
   const labels = { merge_pr: "Merge tested change", approve_prd: "Approve product requirements", propose_config_change: "Update configuration" };
   return {
     id: String(row.id), caseId: row.case_id, title: labels[row.kind] || titleCase(row.kind),
-    kind: titleCase(row.kind), role: reviewer?.id, reviewerName: roleNames[row.required_role],
+    kind: titleCase(row.kind), action: row.kind, role: reviewer?.id, reviewerName: roleNames[row.required_role],
     status: row.status, created: timestamp(row.created_at), decidedByName: people.find(person => person.id === row.decided_by)?.name,
+    decidedBy: row.decided_by,
     comment: row.comment, why: `Requested action: ${row.kind.replaceAll("_", " ")}.`,
     changes: Object.entries(args).map(([key, value]) => `${titleCase(key)} · ${typeof value === "string" ? value : JSON.stringify(value)}`),
   };
+}
+
+export function useApprovalTimeline(actor, caseId) {
+  const [snapshot, setSnapshot] = useState(null);
+  useEffect(() => {
+    if (!caseId) return;
+    const controller = new AbortController();
+    let timer;
+    async function poll() {
+      try {
+        const events = await api(actor, `/cases/${caseId}/timeline`, { signal: controller.signal });
+        if (!controller.signal.aborted) setSnapshot({ actor, caseId, events });
+      } catch (error) {
+        if (!controller.signal.aborted) setSnapshot({ actor, caseId, error: error.message });
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(poll, 1800);
+      }
+    }
+    poll();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [actor, caseId]);
+  return snapshot?.actor === actor && snapshot.caseId === caseId ? snapshot : null;
 }
 
 function caseView(row, people, approvals, details) {
