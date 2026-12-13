@@ -12,5 +12,5 @@ This file is kept outside `sandbox/` on purpose: anything inside `sandbox/` (exc
 
 - This build serves synthetic data on localhost. The role switcher is for demonstrating role policy. The outbound model calls use the configured Gemini key, and the displayed cost is an estimate from recorded usage.
 - An isolated test executable is required for agent-edited Python. The current Windows workstation has no configured runner. Static fixes have an approval-to-validation integration test, and their test subprocess only sees trusted Python from the sandbox baseline.
-- The current live evaluator evidence covers intake for S1 and S2. The static full workflow, PRD conflict, reminders, and rollback are covered by deterministic tests. Keep real development, rehearsal, and interview results separate.
+- The live evaluator covers intake for S1 and S2 and intake with human correction and dialer probes for S3. Deterministic tests cover the full static workflow, PRD conflict, reminders, and rollback. Keep real development, rehearsal, and interview results separate.
 - The interface walkthrough shows the running product screens. [Demo notes](DEMO.md) describe the five workflow demonstrations and their prerequisites.

@@ -17,5 +17,8 @@ The scorer checks the final classification and required evidence events. Indicat
 |---|---|---:|---:|---|
 | S1 dashboard mismatch | Bug | 3 | $0.012093 | Intake and resumed intake |
 | S2 agent productivity | Enhancement | 3 | $0.0029355 | Intake |
+| S3 calling hours | Expected behavior | 0 | $0.0250755 | Live intake, human-corrected rationale, and synthetic dialer probes |
 
-Both classifications matched the rubric. Neither case had the resolution events required for a complete path, and neither recorded a policy violation. The interview set has no scored runs.
+The final classifications matched the rubric. In S3, Gemini cited regulatory guidance without a source. An operator corrected the record using the sandbox policy. The synthetic dialer blocked a collection call at 19:30 and also blocked a callback at 20:00, which reproduces the callback fault. The release now requires an authoritative retrieval before the expected-behavior transition.
+
+None of the three live cases had the evidence required for a complete resolution. The interview set has no scored runs.

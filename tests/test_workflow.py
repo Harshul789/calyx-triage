@@ -24,6 +24,18 @@ def test_transitions_use_stored_classification(setup):
     assert workflow.claim(case) is None
 
 
+def test_expected_behavior_transition_requires_retrieved_policy(setup):
+    settings, cases, case = setup
+    workflow = Workflow(cases)
+    playbook = load_intake(settings)
+    cases.classify(case, {"type": "not_a_bug", "confidence": .8, "reasoning": "Expected behavior"})
+    assert not transition(workflow, case, "requester-1", playbook, "not_a_bug", "No policy yet")
+    cases.event(case, "tool_result", "engine", {"tool": "search_knowledge", "result": {
+        "matches": [{"source": "sources/business_rules.md", "authority": "sources"}],
+    }})
+    assert transition(workflow, case, "requester-1", playbook, "not_a_bug", "Policy retrieved")
+
+
 def test_approval_wait_binds_exact_action_and_worker_resumes(setup):
     settings, cases, case = setup
     workflow = Workflow(cases)

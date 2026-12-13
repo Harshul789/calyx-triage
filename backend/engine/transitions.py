@@ -12,7 +12,14 @@ TARGETS = {
 def condition_met(db, case, target, condition):
     case_id = case["id"]
     if condition == "classification_matches":
-        return TARGETS.get(json.loads(case["classification"] or "{}").get("type")) == target
+        matches = TARGETS.get(json.loads(case["classification"] or "{}").get("type")) == target
+        if not matches or target != "not_a_bug":
+            return matches
+        return bool(db.execute("""
+            SELECT 1 FROM events, json_each(events.payload, '$.result.matches') AS match
+            WHERE events.case_id=? AND events.type='tool_result' AND json_extract(events.payload, '$.tool')='search_knowledge'
+            AND json_extract(match.value, '$.authority')='sources'
+            """, (case_id,)).fetchone())
     if condition == "supported_hypothesis":
         return bool(db.execute("""
             SELECT 1 FROM case_items i WHERE i.case_id=? AND i.kind='hypothesis' AND i.status='supported'

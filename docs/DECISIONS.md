@@ -68,3 +68,4 @@
 - Required supervisor read-back before modifying the live sandbox Git checkout. A bug confirmation uses a reproduction check newer than its most recent delivery or reopening.
 - Added a bounded synthetic dialer probe and a read-only provider template lookup. They support diagnosis without writing WhatsApp delivery records.
 - Documented the five walkthrough scenarios and recorded a short tour of the live UI. The live evaluation report only credits observed intake and does not report end-to-end Gemini resolutions.
+- Required an authoritative knowledge result before intake can move to expected behavior. A live calling-hours run showed why the agent must cite the sandbox policy instead of inferring regulatory guidance.
