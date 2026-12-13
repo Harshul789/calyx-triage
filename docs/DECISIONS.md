@@ -56,3 +56,8 @@
 
 - Scored persisted case evidence using explicit criteria for classification, matching indicators and resolution events. Keyword indicators are advisory. Correct intake classification alone does not count as a completed resolution.
 - Segregated development, rehearsal and interview issues. Captured full traces and generated scores under the ignored evaluator runtime. The agent receives no access to the issue manifest or answer key.
+
+## Phase 10
+
+- Built four React screens for cases, approvals, insights, and knowledge. The case workspace combines conversation, record, timeline and delivery details. Approval cards expose the exact proposed action before the operator decides.
+- Served the production build from the localhost API origin. The client uses the case event stream for updates and the same role-scoped endpoints as other clients.
