@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { plainReply } from "../src/plainText.js";
 
 const base = process.env.CALYX_URL || "http://127.0.0.1:8201";
 const executablePath = process.env.CALYX_BROWSER || (process.platform === "win32"
@@ -40,6 +41,7 @@ try {
     assert.match(text, /IST|Kolkata/i);
     assert.match(text, /reversal/i);
     assert.match(text, /policy|business.rules/i);
+    assert.doesNotMatch(text, /\*\*|`/);
     const timeline = await page.request.get(base + "/api/cases/" + id + "/timeline", { headers: { "X-User": "requester-1" } });
     assert.ok(timeline.ok());
     const events = await timeline.json();
@@ -47,11 +49,15 @@ try {
     assert.ok(calls.some(event => /^gemini/i.test(event.payload.model)));
     assert.ok(events.some(event => event.type === "tool_result" && event.payload.tool === "search_knowledge" &&
       event.payload.result.matches?.some(match => match.authority === "sources")));
-    const activity = page.locator(".agent-activity");
+    const activity = page.getByRole("dialog", { name: "Agent activity" });
+    assert.equal(await activity.count(), 0);
+    await page.getByRole("button", { name: "Agent activity", exact: true }).click();
     await activity.getByText("Preparing intake context", { exact: true }).waitFor();
     await activity.getByText("Sources returned", { exact: true }).first().waitFor();
     const summary = events.findLast(event => event.type === "thought_summary");
-    if (summary) await activity.getByText(summary.payload.text, { exact: true }).last().waitFor();
+    if (summary) await activity.getByText(plainReply(summary.payload.text), { exact: true }).last().waitFor();
+    await page.keyboard.press("Escape");
+    await activity.waitFor({ state: "hidden" });
     console.log(JSON.stringify({ case: id, model: calls.at(-1).payload.model, answer: text,
       thoughtSummaryShown: Boolean(summary) }));
   }

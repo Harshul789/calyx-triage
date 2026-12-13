@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
+import { Badge, Button, Empty, Icon, Link, Modal, Tabs, useRouter } from "./ui.jsx";
+import { plainReply } from "./plainText.js";
 import { EXAMPLES, canDecide, demoTime, hasCaseFile } from "./workspace.js";
 
 function readRemovedChats(key) {
@@ -100,17 +101,21 @@ export function Start({ state, actor, dispatch }) {
 }
 
 function AgentActivity({ entries, running }) {
+  const [open, setOpen] = useState(false);
   if (!entries.length && !running) return null;
-  return <details className="agent-activity" open>
-    <summary>Agent activity <Icon name="chevron" size={15} /></summary>
-    {entries.length ? <ol aria-label="Recent agent activity">
-      {entries.map(entry => <li key={entry.id}>
-        <strong>{entry.title}</strong>
-        {entry.detail && <p>{entry.detail}</p>}
-        {entry.sources?.length > 0 && <ul>{entry.sources.map(source => <li key={source}>{source}</li>)}</ul>}
-      </li>)}
-    </ol> : <p>Waiting for the first update…</p>}
-  </details>;
+  return <div className="agent-activity">
+    <Button className="agent-activity-trigger" variant="secondary" aria-haspopup="dialog"
+      onClick={() => setOpen(true)}>Agent activity <Icon name="chevron" size={14} /></Button>
+    {open && <Modal title="Agent activity" className="agent-activity-dialog" close={() => setOpen(false)}>
+      {entries.length ? <ol aria-label="Recent agent activity">
+        {entries.map(entry => <li key={entry.id}>
+          <strong>{entry.title}</strong>
+          {entry.detail && <p>{plainReply(entry.detail)}</p>}
+          {entry.sources?.length > 0 && <ul>{entry.sources.map(source => <li key={source}>{source}</li>)}</ul>}
+        </li>)}
+      </ol> : <p className="muted">Waiting for the first update…</p>}
+    </Modal>}
+  </div>;
 }
 
 export function Conversation({ record, actor, dispatch, action, workspace = false }) {
@@ -137,13 +142,12 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
         <p>{record.waitingText}</p></div>
       {workspace && hasCaseFile(record) && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
     </header>
-    <AgentActivity entries={record.activity} running={record.waiting === "agent"} />
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
         <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : (entry.profile || record.ownerProfile)?.initials}</span>
         <div className="message-body">
           <strong>{entry.role === "agent" ? "Calyx" : (entry.profile || record.ownerProfile)?.name || "Requester"}</strong>
-          <p>{entry.text}</p>
+          <p>{entry.role === "agent" ? plainReply(entry.text) : entry.text}</p>
         </div>
       </article>)}
       {record.waiting === "agent" && <div className="thinking" role="status">
@@ -153,6 +157,7 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
         <p>Recorded reason: {record.escalationReason}</p>
       </div>}
     </div>
+    <AgentActivity entries={record.activity} running={record.waiting === "agent"} />
     {action && <div className="conversation-action">{action}</div>}
     <form className="reply-form" onSubmit={send}>
       <label htmlFor="reply" className="sr-only">Reply to Calyx</label>

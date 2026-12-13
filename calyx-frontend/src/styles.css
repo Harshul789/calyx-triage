@@ -252,12 +252,14 @@ button.text-link, button.subtle-link { background: transparent; border: 0; paddi
 .message.requester strong { color: var(--muted); }
 .message-body p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.48; }
 .thinking { display: flex; align-items: center; gap: 7px; color: var(--violet); font-size: .81rem; }
-.agent-activity { background: #faf8fc; border-bottom: 1px solid var(--line); padding: 10px clamp(15px, 2.1vw, 27px); }
-.agent-activity summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 650; }
-.agent-activity[open] summary svg { transform: rotate(90deg); }
-.agent-activity > ol { max-height: 190px; overflow-y: auto; list-style: none; margin: 9px 0 0; padding: 0; }
-.agent-activity > ol > li { padding: 7px 0; border-top: 1px solid var(--line); }
-.agent-activity p, .agent-activity ul { margin: 3px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.agent-activity { padding: 0 clamp(15px, 2.1vw, 27px) 12px; }
+.agent-activity-trigger { min-height: 32px; padding: 5px 10px; }
+.agent-activity-dialog { width: min(380px, calc(100% - 28px)); }
+.agent-activity-dialog .dialog-content { padding: 20px; }
+.agent-activity-dialog h2 { font-size: 1.5rem; }
+.agent-activity-dialog ol { max-height: min(320px, 55vh); overflow-y: auto; list-style: none; margin: 12px 0 0; padding: 0; }
+.agent-activity-dialog ol > li { padding: 7px 0; border-top: 1px solid var(--line); }
+.agent-activity-dialog p, .agent-activity-dialog ul { margin: 3px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-stop { align-self: start; border: 1px solid #ead9ab; border-radius: 10px; padding: 12px 15px; background: #fff9e9; }
 .chat-stop p { margin-top: 4px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
 .reply-form { display: flex; gap: 10px; align-items: end; }
