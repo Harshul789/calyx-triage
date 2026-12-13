@@ -12,3 +12,10 @@
 - Stored case items and events as append-only rows. Item revisions link to the preceding row. Authorised resolution of agreed requirements and decisions belongs to the later product workflow.
 - Kept case views derived from SQLite. A write regenerates the view through an atomic file replacement, and reading through the CLI regenerates it from the current data.
 - Gave runtime knowledge its own Git history and limited its loader to workspace runtime Markdown. Platform historical knowledge remains in the seed documentation until Phase 7.
+
+## Phase 2
+
+- Used one playbook allowlist for both Gemini's tool declarations and a default-deny execution gate. Unknown or out-of-phase calls and invalid arguments produce distinct events and limits. The engine supplies tool results to Gemini and retains its native function-call content during a turn.
+- Kept requester questions explicit through the `ask_user` tool. It persists the message and stops the turn. A new CLI message resumes intake using the recorded case and recent messages.
+- Used conservative UTF-8 byte bounds for prompt layers. If case memory exceeds its layer budget, the turn stops with an audit event while the full evidence remains available in SQLite and `case.md`.
+- Kept the model spend ledger across demo resets so repeated trials share the same global cap.

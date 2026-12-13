@@ -16,7 +16,7 @@ def render_case(case, items, links, tail):
     for event in tail:
         if event["type"] in ("classified", "reclassified"):
             detail = json.loads(event["payload"])
-            lines.append(f"- {event['created_at']} · {detail['type']} · {detail['reasoning']}")
+            lines.append(f"- {event['created_at']} · {detail['type']}")
     sections = (
         ("Facts", "fact"), ("Open questions", "open_question"), ("Assumptions challenged", "assumption"),
         ("Hypotheses", "hypothesis"), ("Decisions", "decision"), ("Requirements", "requirement"),

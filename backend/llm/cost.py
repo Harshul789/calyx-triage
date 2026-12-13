@@ -44,8 +44,9 @@ class Metered:
             name = type(error).__name__
             code = getattr(error, "code", None)
             reason = f"{name} HTTP {code}" if isinstance(code, int) else name
+            ambiguous = not isinstance(code, int) or code >= 500 or code == 408
             self.store.finish_call(call_id, status="error", latency=round((perf_counter() - start) * 1000),
-                                   error=reason, retain_hold=bool(reserve and not isinstance(code, int)))
+                                   error=reason, retain_hold=bool(reserve and ambiguous))
             raise RuntimeError(f"Model request failed ({reason}).") from None
         cost = token_cost(reply.input_tokens, reply.output_tokens, self.rates(reply.model)) if reserve else 0
         unknown_usage = bool(reserve and reply.input_tokens == 0)

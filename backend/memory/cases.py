@@ -123,6 +123,65 @@ class Cases(Store):
                 """, (case_id, limit)))
         return [dict(row) for row in reversed(rows)]
 
+    def classify(self, case_id, classification):
+        if not classification["reasoning"].strip():
+            raise ValueError("Provide a reason for the classification.")
+        with self.connect(write=True) as db:
+            case = self.require(db, case_id)
+            old = json.loads(case["classification"] or "{}")
+            db.execute("UPDATE cases SET classification=? WHERE id=?", (encode(classification), case_id))
+            event = "classified"
+            if old:
+                event = "reclassified" if old["type"] != classification["type"] else "classification_updated"
+            self._event(db, case_id, event, "agent", classification)
+        self.render(case_id)
+
+    def set_problem(self, case_id, text):
+        if not text.strip():
+            raise ValueError("Provide a problem statement.")
+        with self.connect(write=True) as db:
+            self.require(db, case_id)
+            db.execute("UPDATE cases SET problem=? WHERE id=?", (text.strip(), case_id))
+            self._event(db, case_id, "problem_updated", "agent", {"text": text.strip()})
+        self.render(case_id)
+
+    def start_run(self, case_id, text):
+        if not text.strip() or len(text.encode("utf-8")) > 3000:
+            raise ValueError("Enter a requester message within the 3,000-byte intake limit.")
+        run_id = uuid4().hex
+        with self.connect(write=True) as db:
+            case = self.require(db, case_id)
+            if case["phase"] != "intake" or case["status"] in ("closed", "escalated"):
+                raise ValueError("This case is not available for intake.")
+            if db.execute("SELECT 1 FROM runs WHERE case_id=? AND status='running'", (case_id,)).fetchone():
+                raise ValueError("The case already has an active intake run.")
+            actor = case["requester_id"]
+            timestamp = now()
+            message = db.execute("""
+                INSERT INTO messages (case_id, role, author_id, text, created_at) VALUES (?, 'user', ?, ?, ?)
+                """, (case_id, actor, text, timestamp)).lastrowid
+            trigger = self._event(db, case_id, "message", actor, {"id": message, "role": "user", "text": text})
+            db.execute("UPDATE cases SET status='active', waiting_on=NULL WHERE id=?", (case_id,))
+            db.execute("INSERT INTO runs (id, case_id, trigger_event, status, started_at) VALUES (?, ?, ?, 'running', ?)",
+                       (run_id, case_id, trigger, timestamp))
+        return run_id
+
+    def finish_run(self, case_id, run_id, state, reason, steps):
+        with self.connect(write=True) as db:
+            db.execute("UPDATE runs SET status=?, reason=?, steps=?, ended_at=? WHERE id=? AND case_id=?",
+                       (state, reason, steps, now(), run_id, case_id))
+            if state in ("escalated", "budget_exceeded"):
+                db.execute("UPDATE cases SET status='escalated', waiting_on=NULL WHERE id=?", (case_id,))
+            self._event(db, case_id, "run_finished", "engine",
+                        {"run_id": run_id, "status": state, "reason": reason, "steps": steps})
+        self.render(case_id)
+
+    def timeline(self, case_id):
+        with self.connect() as db:
+            self.require(db, case_id)
+            return [{**dict(row), "payload": json.loads(row["payload"])} for row in
+                    db.execute("SELECT * FROM events WHERE case_id=? ORDER BY id", (case_id,))]
+
     def render(self, case_id):
         # Serialise view writes and reload from SQLite so a delayed render cannot overwrite newer state.
         with self.connect(write=True) as db:
@@ -138,5 +197,7 @@ class Cases(Store):
                 SELECT * FROM events WHERE case_id=? AND type IN ('classified', 'reclassified') ORDER BY id
                 """, (case_id,)))
             content = render_case(case, items, artifacts, history)
-            atomic_write(case_directory(self.root, case_id) / "case.md", content)
+            path = case_directory(self.root, case_id) / "case.md"
+            if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != content:
+                atomic_write(path, content)
         return content

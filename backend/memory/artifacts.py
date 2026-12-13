@@ -1,5 +1,6 @@
 from pathlib import Path
 import tempfile
+from time import sleep
 from uuid import UUID
 
 
@@ -20,6 +21,13 @@ def atomic_write(path: Path, content: str):
         temporary = Path(handle.name)
         handle.write(content)
     try:
-        temporary.replace(path)
+        for attempt in range(7):
+            try:
+                temporary.replace(path)
+                break
+            except PermissionError:
+                if attempt == 6:
+                    raise
+                sleep(0.01 * 2 ** attempt)
     finally:
         temporary.unlink(missing_ok=True)

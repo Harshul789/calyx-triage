@@ -1,10 +1,13 @@
+from pathlib import Path
 import subprocess
 
 import pytest
 
 from backend.config import Settings
+from backend.memory.artifacts import atomic_write
 from backend.memory.cases import Cases
 from backend.memory.knowledge import initialise_knowledge, read_knowledge
+from scripts.reset_all import reset_platform
 
 
 @pytest.fixture
@@ -52,3 +55,37 @@ def test_knowledge_has_its_own_history_and_blocks_external_files(workspace):
     assert subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=destination).strip() == b"1"
     with pytest.raises(ValueError, match="runtime knowledge"):
         read_knowledge(settings, "../../outside.md")
+
+
+def test_generated_state_reset_preserves_the_global_spend_ledger(workspace):
+    settings, cases = workspace
+    template = settings.root / "knowledge"
+    template.mkdir()
+    (template / "README.md").write_text("# Knowledge", encoding="utf-8")
+    case_id = cases.create("Reset")
+    call_id = cases.reserve_call(run_id=None, case_id=case_id, phase="intake", model="fake",
+                                 amount=10, global_cap=100, case_cap=100)
+    cases.finish_call(call_id, status="ok", latency=5, cost=8)
+    reset_platform(settings)
+    assert cases.cost()["cost_nanos"] == 8
+    assert not (settings.root / "cases" / case_id).exists()
+    with pytest.raises(ValueError, match="does not exist"):
+        cases.render(case_id)
+
+
+def test_atomic_view_write_recovers_from_transient_file_lock(tmp_path, monkeypatch):
+    path = tmp_path / "case.md"
+    path.write_text("old")
+    original = Path.replace
+    attempts = 0
+
+    def transient_lock(source, target):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise PermissionError("temporary sharing violation")
+        return original(source, target)
+
+    monkeypatch.setattr(Path, "replace", transient_lock)
+    atomic_write(path, "new")
+    assert attempts == 2 and path.read_text() == "new"

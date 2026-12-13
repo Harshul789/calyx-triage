@@ -65,6 +65,14 @@ def main(argv=None):
     artifact = commands.add_parser("attach")
     artifact.add_argument("case_id")
     artifact.add_argument("path", type=Path)
+    chat = commands.add_parser("chat")
+    chat.add_argument("text")
+    chat.add_argument("--case", dest="case_id")
+    chat.add_argument("--title")
+    chat.add_argument("--requester", default="requester-1")
+    chat.add_argument("--mode", choices=("gemini", "record", "replay"), default="gemini")
+    timeline = commands.add_parser("timeline")
+    timeline.add_argument("case_id")
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -73,7 +81,9 @@ def main(argv=None):
         if args.command == "ping":
             ping(settings, store, args.mode)
         elif args.command == "cost":
-            print(json.dumps(store.cost(), indent=2))
+            totals = store.cost()
+            print(json.dumps({**totals, "estimated_usd": totals["cost_nanos"] / 1e9,
+                              "reserved_usd": totals["reserved_nanos"] / 1e9}, indent=2))
         elif args.command == "init":
             print(initialise_knowledge(settings))
         elif args.command == "new":
@@ -87,6 +97,18 @@ def main(argv=None):
             ))
         elif args.command == "attach":
             print(Cases(settings).add_artifact(args.case_id, args.path.read_text(encoding="utf-8")))
+        elif args.command == "timeline":
+            print(json.dumps(Cases(settings).timeline(args.case_id), ensure_ascii=True, indent=2))
+        elif args.command == "chat":
+            from .engine.loop import intake
+
+            model = Metered(model_client(settings, args.mode), store, settings)
+            initialise_knowledge(settings)
+            cases = Cases(settings)
+            case_id = args.case_id or cases.create(args.title or args.text[:100], args.requester)
+            result = intake(settings, cases, model, case_id, args.text)
+            print(json.dumps(result, ensure_ascii=True, indent=2))
+            return int(result["status"] != "done")
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1

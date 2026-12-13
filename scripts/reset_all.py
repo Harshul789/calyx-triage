@@ -1,5 +1,6 @@
 import argparse
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -8,8 +9,23 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.config import Settings
+from backend.memory.artifacts import case_directory
 from backend.memory.knowledge import initialise_knowledge
 from backend.memory.store import Store
+
+
+def reset_platform(settings):
+    initialise_knowledge(settings, reset=True)
+    store = Store(settings.db)
+    store.initialise()
+    with store.connect(write=True) as db:
+        case_ids = [row["id"] for row in db.execute("SELECT id FROM cases")]
+        for table in ("runs", "events", "messages", "case_items", "artifacts", "cases"):
+            db.execute(f"DELETE FROM {table}")
+    for case_id in case_ids:
+        directory = case_directory(settings.root, case_id)
+        if directory.exists():
+            shutil.rmtree(directory)
 
 
 def main():
@@ -19,11 +35,8 @@ def main():
     settings = Settings.load()
     subprocess.run([sys.executable, str(ROOT / "sandbox/scripts/build.py"), "--changes", options.changes],
                    cwd=ROOT, check=True)
-    initialise_knowledge(settings, reset=True)
-    for suffix in ("", "-wal", "-shm"):
-        settings.db.with_name(settings.db.name + suffix).unlink(missing_ok=True)
-    Store(settings.db).initialise()
-    print("Platform database and knowledge reset.")
+    reset_platform(settings)
+    print("Platform cases and knowledge reset. The Gemini spend ledger was retained.")
 
 
 if __name__ == "__main__":

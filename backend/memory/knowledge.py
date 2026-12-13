@@ -1,5 +1,14 @@
+from pathlib import Path
 import shutil
+import stat
 import subprocess
+
+
+def _remove_readonly(function, path, error):
+    if not isinstance(error[1], PermissionError):
+        raise error[1]
+    Path(path).chmod(stat.S_IWRITE)
+    function(path)
 
 
 def initialise_knowledge(settings, *, reset=False):
@@ -12,7 +21,7 @@ def initialise_knowledge(settings, *, reset=False):
             if not (destination / ".git").is_dir():
                 raise ValueError("Runtime knowledge directory is missing its Git repository.")
             return destination
-        shutil.rmtree(destination)
+        shutil.rmtree(destination, onerror=_remove_readonly)
     shutil.copytree(template, destination)
     subprocess.run(["git", "init", "--quiet", "--initial-branch=main"], cwd=destination, check=True)
     subprocess.run(["git", "add", "--all"], cwd=destination, check=True)

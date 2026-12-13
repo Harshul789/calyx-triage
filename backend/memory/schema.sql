@@ -54,3 +54,9 @@ CREATE TABLE IF NOT EXISTS messages (
     role TEXT NOT NULL, author_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS messages_case ON messages(case_id, id);
+
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), trigger_event INTEGER REFERENCES events(id),
+    steps INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, reason TEXT, started_at TEXT NOT NULL, ended_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS intake_run_per_case ON runs(case_id) WHERE status='running';
