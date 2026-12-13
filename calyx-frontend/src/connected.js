@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { caseActivity } from "./agentActivity.js";
 
 export const firstRequester = "requester-1";
 const roleNames = { requester: "Requester", product_owner: "Product Owner", engineer: "Engineer", admin: "Admin" };
@@ -8,7 +9,7 @@ const eventNames = {
   case_created: "Case opened", case_reopened: "Case reopened", validation_passed: "Resolution verified",
   validation_failed: "Validation failed", delivery_ready: "Delivery ready", fix_failed: "Tests failed",
   approval_requested: "Approval requested", approval_approved: "Approval granted", approval_rejected: "Approval rejected",
-  escalated: "Investigation escalated",
+  escalated: "Investigation escalated", thought_summary: "Gemini thought summary",
 };
 const profile = row => ({ ...row, role: roleNames[row.role], initials: row.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("") });
 const titleCase = text => (text || "").replaceAll("_", " ").replace(/^./, first => first.toUpperCase());
@@ -65,6 +66,7 @@ function caseView(row, people, approvals, details) {
     escalationReason: row.status === "escalated"
       ? escalation?.payload.reason || lastRun?.payload.reason || "The case was escalated for review." : null,
     failed: lastRun?.payload.status === "failed" && row.status === "active" ? lastRun.payload.reason : "",
+    activity: caseActivity(details?.timeline || [], details?.items),
     messages: (details?.messages || []).map(message => ({ ...message, role: message.role === "agent" ? "agent" : "requester",
       profile: people.find(person => person.id === message.author_id) })),
     facts: (details?.items || []).filter(item => item.kind === "fact").map(item => ({ text: item.payload.text, source: item.source })),

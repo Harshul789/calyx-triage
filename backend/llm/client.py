@@ -18,6 +18,7 @@ class Reply:
     output_tokens: int = 0
     native: object = None
     replayed: bool = False
+    thought_summary: str = ""
 
 
 @dataclass

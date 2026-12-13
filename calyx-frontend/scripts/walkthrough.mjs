@@ -47,7 +47,13 @@ try {
     assert.ok(calls.some(event => /^gemini/i.test(event.payload.model)));
     assert.ok(events.some(event => event.type === "tool_result" && event.payload.tool === "search_knowledge" &&
       event.payload.result.matches?.some(match => match.authority === "sources")));
-    console.log(JSON.stringify({ case: id, model: calls.at(-1).payload.model, answer: text }));
+    const activity = page.locator(".agent-activity");
+    await activity.getByText("Preparing intake context", { exact: true }).waitFor();
+    await activity.getByText("Sources returned", { exact: true }).first().waitFor();
+    const summary = events.findLast(event => event.type === "thought_summary");
+    if (summary) await activity.getByText(summary.payload.text, { exact: true }).last().waitFor();
+    console.log(JSON.stringify({ case: id, model: calls.at(-1).payload.model, answer: text,
+      thoughtSummaryShown: Boolean(summary) }));
   }
   assert.deepEqual(errors, []);
   console.log("Verified Calyx uses the platform member directory and live composer.");

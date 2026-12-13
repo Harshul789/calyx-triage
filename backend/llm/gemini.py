@@ -37,7 +37,7 @@ class Gemini:
                 mode="ANY" if request.force_tool else "AUTO",
             )) if declarations else None,
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-            thinking_config=types.ThinkingConfig(thinking_level="LOW"),
+            thinking_config=types.ThinkingConfig(thinking_level="LOW", include_thoughts=True),
         )
         response = self.client.models.generate_content(model=self.model, contents=contents, config=config)
         native = response.candidates[0].content if response.candidates else None
@@ -51,4 +51,5 @@ class Gemini:
             input_tokens=(usage.prompt_token_count or 0) if usage else 0,
             output_tokens=((usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)) if usage else 0,
             native=native,
+            thought_summary="\n".join(part.text for part in parts if part.text and part.thought),
         )

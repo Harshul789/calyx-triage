@@ -15,6 +15,8 @@ The backend serves the build at its localhost address. For local frontend develo
 
 Sign in with a seeded platform member. The tab stores the selected role, while the backend stores case history. The account switcher is for the localhost pilot.
 
+Open **Agent activity** in a conversation to see the phase and context categories, tools used, source titles, and recorded decisions. When Gemini returns a thought summary, it appears here separately from the chat reply. The panel updates from the case timeline API while a run is active.
+
 ## Verify
 
 ```powershell

@@ -65,6 +65,11 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                                     trigger=job)
             if first is None:
                 first = request
+                cases.event(case_id, "agent_context", "engine", {
+                    "run_id": run_id, "phase": job["phase"],
+                    "sources": ["Workspace policy and product guidance", "Active phase playbook",
+                                "Case record", "Recent conversation"],
+                })
             for attempt in range(4):
                 if steps >= settings.max_steps:
                     raise BudgetExceeded("The intake run reached its step cap during model retries.")
@@ -86,6 +91,10 @@ def work_one(settings, cases, model, case_id=None, registry=None):
             cases.event(case_id, "llm_call", "engine", {
                 "call_id": call_id, "run_id": run_id, "model": reply.model, "estimated_usd": cost / 1e9,
             })
+            if reply.thought_summary.strip():
+                cases.event(case_id, "thought_summary", "engine", {
+                    "call_id": call_id, "model": reply.model, "text": reply.thought_summary.strip()[:2500],
+                })
             if not reply.calls:
                 if reply.text.strip():
                     cases.message(case_id, "agent", "agent", reply.text.strip())

@@ -99,6 +99,20 @@ export function Start({ state, actor, dispatch }) {
   </main>;
 }
 
+function AgentActivity({ entries, running }) {
+  if (!entries.length && !running) return null;
+  return <details className="agent-activity" open>
+    <summary>Agent activity <Icon name="chevron" size={15} /></summary>
+    {entries.length ? <ol aria-label="Recent agent activity">
+      {entries.map(entry => <li key={entry.id}>
+        <strong>{entry.title}</strong>
+        {entry.detail && <p>{entry.detail}</p>}
+        {entry.sources?.length > 0 && <ul>{entry.sources.map(source => <li key={source}>{source}</li>)}</ul>}
+      </li>)}
+    </ol> : <p>Waiting for the first update…</p>}
+  </details>;
+}
+
 export function Conversation({ record, actor, dispatch, action, workspace = false }) {
   const [reply, setReply] = useState("");
   const stream = useRef(null);
@@ -123,6 +137,7 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
         <p>{record.waitingText}</p></div>
       {workspace && hasCaseFile(record) && <Button to={"/cases/" + record.id} variant="secondary">Open in Case Room <Icon name="arrow" /></Button>}
     </header>
+    <AgentActivity entries={record.activity} running={record.waiting === "agent"} />
     <div className="messages" ref={stream} role="log" aria-label="Case messages">
       {record.messages.map((entry, index) => <article key={index} className={"message " + entry.role}>
         <span className={"message-avatar " + entry.role} aria-hidden="true">{entry.role === "agent" ? "C" : (entry.profile || record.ownerProfile)?.initials}</span>
