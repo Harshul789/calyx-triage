@@ -165,7 +165,70 @@ def test_transient_model_failure_retries_without_replaying_case_writes(setup, mo
         reply(("ask_user", {"questions": ["Which reporting date?"]})),
     )
     result = intake(settings, cases, model, case, "Dashboard mismatch")
-    assert result["status"] == "done" and result["steps"] == 2
+    # The failed provider call is retried but does not use up one of the run's steps.
+    assert result["status"] == "done" and result["steps"] == 1
     timeline = cases.timeline(case)
     assert [event["payload"]["call_id"] for event in timeline if event["type"] == "llm_call_failed"] == [17]
     assert [message["role"] for message in cases.recent_messages(case)] == ["user", "agent"]
+
+
+def case_row(cases, case):
+    with cases.connect() as db:
+        return cases.require(db, case)
+
+
+def agent_messages(cases, case):
+    return [message["text"] for message in cases.recent_messages(case) if message["role"] == "agent"]
+
+
+def test_run_that_stops_silently_tells_the_requester(setup):
+    settings, cases, case = setup
+    result = intake(replace(settings, max_steps=1), cases,
+                    Scripted(reply(("record_fact", {"text": "Test", "source": "requester"}))), case, "Investigate")
+    assert result["status"] == "budget_exceeded"
+    [notice] = agent_messages(cases, case)
+    assert "step cap" in notice and "passed it to the team" in notice
+
+
+def test_escalation_posts_the_reason_in_chat(setup):
+    settings, cases, case = setup
+    model = Scripted(reply(("escalate", {"reason": "Product and Compliance disagree on calling hours.",
+                                         "evidence": "Two conflicting decisions.", "owner": "the Product owner"})))
+    result = intake(settings, cases, model, case, "Change the calling window")
+    assert result["messages"] and case_row(cases, case)["status"] == "escalated"
+    [notice] = agent_messages(cases, case)
+    assert "the Product owner" in notice and "calling hours" in notice
+
+
+def test_transition_targets_are_declared_and_announced(setup):
+    settings, cases, case = setup
+    model = Scripted(reply(
+        ("set_classification", {"type": "enhancement", "confidence": .9, "reasoning": "Low-contrast Call button"}),
+        ("propose_transition", {"target": "bug_investigation", "reason": "A colour change to an existing control."}),
+    ))
+    result = intake(settings, cases, model, case, "The Call button is hard to read")
+    declaration = next(tool for tool in model.fake.requests[0].tools if tool["name"] == "propose_transition")
+    assert "bug_investigation" in declaration["parameters"]["properties"]["target"]["enum"]
+    assert case_row(cases, case)["phase"] == "bug_investigation"
+    assert any("bug investigation" in text for text in result["messages"])
+    # The agent spoke last; the next phase's request must still end on a user turn (Gemini rejects otherwise).
+    request = build_request(settings, cases, case, load_intake(settings), case_tools.tools(), [])
+    assert request.messages[-2]["role"] == "agent" and request.messages[-1]["role"] == "user"
+
+
+def test_tool_results_stay_whole_until_the_budget_needs_room(setup):
+    from backend.llm.client import Exchange
+    settings, cases, case = setup
+    settings = replace(settings, context_tokens=40_000)
+    def history(words):
+        big = {"matches": [{"excerpt": "ledger " * words}]}
+        return big, [Exchange(reply(("search_knowledge", {"query": f"q{n}"})),
+                              [{"name": "search_knowledge", "id": None, "result": big}]) for n in range(8)]
+    big, exchanges = history(60)
+    request = build_request(settings, cases, case, load_intake(settings), case_tools.tools(), exchanges)
+    assert all(step.results[0]["result"] == big for step in request.exchanges)
+    big, exchanges = history(900)
+    request = build_request(settings, cases, case, load_intake(settings), case_tools.tools(), exchanges)
+    assert len(request.exchanges) == 8
+    assert "earlier_result" in request.exchanges[0].results[0]["result"]
+    assert all(step.results[0]["result"] == big for step in request.exchanges[-2:])

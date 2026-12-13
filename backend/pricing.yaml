@@ -8,6 +8,11 @@ models:
       output: "3.75"
     - input: "1.50"
       output: "7.50"
+  # Served model behind gemini-flash-lite-latest. Standard paid tier as listed by price aggregators
+  # (not yet confirmed on Google's own page); recheck before relying on spend figures.
+  gemini-3.5-flash-lite:
+    - input: "0.30"
+      output: "2.50"
 # Reservation and unknown-model fallback while the alias may move.
 reserve:
   input: "5.00"

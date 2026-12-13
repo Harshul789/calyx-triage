@@ -27,7 +27,7 @@ def condition_met(db, case, target, condition):
             AND NOT EXISTS(SELECT 1 FROM case_items n WHERE n.supersedes_id=i.id)
             """, (case_id, fresh_since)).fetchone())
     if condition in ("validation_passed", "ready_for_review", "approved", "delivery_ready", "fix_failed", "duplicate_linked"):
-        if condition in ("ready_for_review", "approved", "delivery_ready", "fix_failed") and category == "bug":
+        if condition in ("ready_for_review", "approved", "delivery_ready", "fix_failed") and category in ("bug", "enhancement"):
             boundary = max(boundary, latest_event(db, case_id, "fix_attempt_started"))
         return latest_event(db, case_id, condition) > boundary
     return condition == "allowed"

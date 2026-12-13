@@ -5,7 +5,8 @@ RESTART_PHASES = {
     "bug": "bug_investigation",
     "configuration": "config_change",
     "feature": "prd_discovery",
-    "enhancement": "prd_discovery",
+    # A change to existing behaviour (colour, spacing, formatting) is made in code; new capabilities need a PRD.
+    "enhancement": "bug_investigation",
     "duplicate": "duplicate",
     "not_a_bug": "not_a_bug",
 }

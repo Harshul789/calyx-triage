@@ -13,6 +13,14 @@ from .executor import dispatch
 from .playbooks import load_playbook
 
 
+def stop_notice(state, reason):
+    """A requester-facing line for a run that ended without the agent saying anything."""
+    if state == "failed":
+        return f"I hit a problem while working on this and stopped ({reason.rstrip('.')}). It can be retried."
+    return (f"I couldn't finish this automatically ({reason.rstrip('.')}), "
+            "so I've passed it to the team to pick up.")
+
+
 def intake(settings, cases, model, case_id, text, registry=None):
     workflow = Workflow(cases)
     workflow.submit(case_id, text)
@@ -87,8 +95,10 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                     })
                     if not error.transient or attempt == 3:
                         raise
-                    if settings.max_steps is None or steps < settings.max_steps:
-                        sleep(2 ** attempt)
+                    # A failed call produced no model output, so it does not use up a step.
+                    steps -= 1
+                    # Gemini quotas are per minute: a rate-limited call needs a much longer pause than a blip.
+                    sleep(15 * (attempt + 1) if "HTTP 429" in str(error) else 2 ** attempt)
             cases.event(case_id, "llm_call", "engine", {
                 "call_id": call_id, "run_id": run_id, "model": reply.model, "estimated_usd": cost / 1e9,
             })
@@ -166,6 +176,11 @@ def work_one(settings, cases, model, case_id=None, registry=None):
         state, reason = "failed", f"Intake stopped ({type(error).__name__})."
         raise
     finally:
+        if state != "done" and not messages:
+            try:
+                cases.message(case_id, "agent", "agent", stop_notice(state, reason))
+            except Exception:
+                pass  # never let the notice hide the run result
         workflow.finish(job, state, reason, steps)
     return {"case_id": case_id, "run_id": run_id, "status": state,
             "reason": reason, "steps": steps, "messages": messages}
