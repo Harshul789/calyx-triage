@@ -325,13 +325,6 @@ th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); background: var(--soft); font-size: .78rem; }
 td small { display: block; color: var(--muted); margin-top: 4px; }
 .numeric { text-align: right; font-variant-numeric: tabular-nums; }
-.lesson, .control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 17px; border-bottom: 1px solid var(--line); }
-.lesson:last-child, .control-row:last-child { border: 0; }
-.lesson h3 { margin-block: 5px; }
-.lesson p, .control-row p { color: var(--muted); font-size: .83rem; line-height: 1.45; }
-.lesson small { display: inline-block; color: var(--quiet); margin-top: 5px; }
-.control-row input { width: 17px; height: 17px; accent-color: var(--violet); flex-shrink: 0; }
-.control-row p { margin-top: 4px; }
 .instruction-form { padding: 13px; display: grid; gap: 8px; }
 .instruction-form textarea { resize: vertical; }
 .instruction-form .action-buttons span { color: var(--muted); font-size: .8rem; }
@@ -401,7 +394,7 @@ td small { display: block; color: var(--muted); margin-top: 4px; }
   .message-avatar { flex-basis: 25px; width: 25px; height: 25px; }
   .message-body { padding: 8px; }
   .case-details .tabs { gap: 9px; }
-  .lesson, .control-row, .reminders article { flex-wrap: wrap; }
+  .reminders article { flex-wrap: wrap; }
   .reminders .text-link { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

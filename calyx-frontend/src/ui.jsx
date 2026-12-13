@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Flower } from "./Flower.jsx";
-import { WORKSPACE } from "./workspace.js";
+import { WORKSPACE, canViewInsights } from "./workspace.js";
 
 export const Router = createContext(null);
 export function useRouter() { return useContext(Router); }
@@ -131,11 +131,12 @@ export function AppHeader({ state, actor, changeActor, people }) {
   const { pathname } = useRouter();
   const reviewCount = state?.approvals.filter(item => item.status === "pending" && item.role === actor).length ?? 0;
   const active = pathname.startsWith("/approvals") ? "approvals" : pathname.startsWith("/insights") ? "insights" : "cases";
+  const links = [["cases", "/start", "Cases"], ["approvals", "/approvals", "Approvals"]];
+  if (canViewInsights(people.find(person => person.id === actor))) links.push(["insights", "/insights", "Insights"]);
   return <FloatingHeader workspace>
     <div className="app-identity"><Brand /><span className="identity-divider" /><span>{WORKSPACE}</span></div>
     <nav className="app-nav" aria-label="Workspace navigation">
-      {[["cases", "/start", "Cases"], ["approvals", "/approvals", "Approvals"], ["insights", "/insights", "Insights"]]
-        .map(([id, to, name]) => <Link key={id} to={to} aria-current={active === id ? "page" : undefined}>
+      {links.map(([id, to, name]) => <Link key={id} to={to} aria-current={active === id ? "page" : undefined}>
           {name}{id === "approvals" && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
         </Link>)}
     </nav>

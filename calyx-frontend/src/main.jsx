@@ -6,7 +6,7 @@ import { Account, Landing, WorkspaceSetup } from "./Entry.jsx";
 import { CaseRoom, Start, Workspace } from "./Cases.jsx";
 import { Approvals, Insights } from "./Review.jsx";
 import { AppHeader, Button, Empty, Router } from "./ui.jsx";
-import { hasCaseFile } from "./workspace.js";
+import { canViewInsights, hasCaseFile } from "./workspace.js";
 import { sendAction, useConnectedWorkspace } from "./connected.js";
 
 function currentLocation() {
@@ -36,10 +36,13 @@ function App() {
   const match = path.match(/^\/(cases|workspace)\/([0-9a-f]{32})$/);
   const backend = useConnectedWorkspace(actor, match?.[2], path);
   const isEntry = path === "/" || path === "/account" || path === "/workspaces/new";
+  const profile = backend.people.find(person => person.id === actor);
+  const hideInsights = path === "/insights" && profile && !canViewInsights(profile);
   useEffect(() => {
     if (!actor && !isEntry) navigate("/?workspace=1", { replace: true });
+    if (hideInsights) navigate("/start", { replace: true });
     document.title = path === "/" ? "Calyx · Lending operations" : "Calyx · Demo Workspace";
-  }, [actor, isEntry, path, navigate]);
+  }, [actor, isEntry, hideInsights, path, navigate]);
 
   function changeActor(id) {
     setActor(id);
@@ -78,7 +81,7 @@ function App() {
   </main>;
   else if (path === "/start") page = <Start key={actor} state={state} actor={actor} dispatch={dispatch} />;
   else if (path === "/approvals") page = <Approvals state={state} actor={actor} dispatch={dispatch} />;
-  else if (path === "/insights") page = <Insights state={state} actor={actor} dispatch={dispatch} />;
+  else if (path === "/insights" && canViewInsights(profile)) page = <Insights state={state} />;
   else if (match?.[1] === "cases" && record && !hasCaseFile(record)) {
     page = <main id="main" className="app-width missing">
       <Empty title="Case file pending">The case file opens after triage identifies work to track or the case closes.</Empty>

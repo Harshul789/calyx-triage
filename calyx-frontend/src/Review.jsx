@@ -2,11 +2,11 @@ import React, { useState } from "react";
 import { ApprovalDetail } from "./Cases.jsx";
 import { useApprovalTimeline } from "./connected.js";
 import { approvalProgress } from "./approvalProgress.js";
-import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
+import { Badge, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
 import { demoTime, money } from "./workspace.js";
 
 const REVIEW_TABS = [["mine", "Waiting on me"], ["all", "All open"], ["decisions", "Decisions"], ["reminders", "Reminders"]];
-const INSIGHTS_TABS = [["quality", "Quality"], ["spend", "Spend"], ["learning", "Learning"], ["controls", "Controls"]];
+const INSIGHTS_TABS = [["spend", "Spend"], ["quality", "Quality"]];
 
 export function Approvals({ state, actor, dispatch }) {
   const { search, navigate } = useRouter();
@@ -72,11 +72,10 @@ function Metrics({ entries }) {
 }
 
 function Quality({ state }) {
-  const verified = state.cases.filter(record => record.phase === "closed").length;
-  const evaluations = state.evaluations;
-  return <Metrics entries={[[String(verified), "Closed cases visible to you"],
-    ...(evaluations ? [[String(evaluations.evaluated_cases ?? 0), "Evaluated cases"],
-      [String(evaluations.correct_classifications ?? 0), "Correct classifications"]] : [])]} />;
+  const escalated = state.cases.filter(record => record.status === "escalated").length;
+  const { correct_classifications = 0, evaluated_cases = 0 } = state.evaluations;
+  return <Metrics entries={[[escalated, "Escalated cases"], [correct_classifications, "Correct classifications"],
+    [evaluated_cases, "Evaluated cases"]]} />;
 }
 
 function Spend({ state }) {
@@ -97,47 +96,14 @@ function Spend({ state }) {
   </>;
 }
 
-function Learning({ state, actor, dispatch }) {
-  const lessons = actor === "admin" ? state.lessons : state.lessons.filter(lesson => lesson.status === "approved");
-  return <>
-    <Metrics entries={[[state.lessons.filter(lesson => lesson.status === "pending").length, "Awaiting review"],
-      [state.lessons.filter(lesson => lesson.status === "approved").length, "Approved lessons"]]} />
-    <section className="panel insight-card"><div className="panel-title"><div><h2>Lessons</h2><p>Suggestions from synthetic cases</p></div></div>
-      {lessons.length ? lessons.map(lesson => <article className="lesson" key={lesson.id}>
-        <div><Badge>{lesson.status}</Badge><h3>{lesson.title}</h3><p>{lesson.text}</p><small>Source · {lesson.source}</small></div>
-        {actor === "admin" && lesson.status === "pending" && <div className="action-buttons">
-          <Button variant="secondary" onClick={() => dispatch({ type: "lesson", actor, id: lesson.id, approved: false })}>Dismiss</Button>
-          <Button onClick={() => dispatch({ type: "lesson", actor, id: lesson.id, approved: true })}>Approve lesson</Button>
-        </div>}
-      </article>) : <Empty title="No approved lessons">Approved lessons appear here after an Admin reviews them.</Empty>}
-    </section>
-
-  </>;
-}
-
-function Controls({ state, actor, dispatch }) {
-  return <>
-    <Metrics entries={[[demoTime(state.clock), "Simulated date"], [state.reminders.length, "Reminders created"]]} />
-    <section className="panel insight-card"><div className="panel-title"><div><h2>Demo controls</h2>
-      <p>Rehearse how the workspace behaves when an operation fails.</p></div></div>
-      <div className="control-row"><div><strong>Advance the demo clock</strong><p>Move forward one day to generate any due reminders.</p></div>
-        <Button variant="secondary" onClick={() => dispatch({ type: "advance", actor })}>+1 day</Button></div>
-    </section>
-  </>;
-}
-
-export function Insights({ state, actor, dispatch }) {
-  const [tab, setTab] = useState("quality");
-  const available = INSIGHTS_TABS.filter(([id]) => id !== "controls" || actor === "admin");
-  const active = available.some(([id]) => id === tab) ? tab : "quality";
+export function Insights({ state }) {
+  const [active, setTab] = useState("spend");
   return <main className="app-width insights-page" id="main">
-    <div className="page-heading"><h1>Insights</h1><p>Review demo quality, model usage, and what the agent has learned.</p></div>
-    <Tabs items={available} active={active} change={setTab} label="Insights sections" />
+    <div className="page-heading"><h1>Insights</h1></div>
+    <Tabs items={INSIGHTS_TABS} active={active} change={setTab} label="Insights sections" />
     <div className="insight-body" role="tabpanel" id={active + "-panel"} aria-labelledby={active + "-tab"}>
       {active === "quality" && <Quality state={state} />}
       {active === "spend" && <Spend state={state} />}
-      {active === "learning" && <Learning state={state} actor={actor} dispatch={dispatch} />}
-      {active === "controls" && <Controls state={state} actor={actor} dispatch={dispatch} />}
     </div>
   </main>;
 }

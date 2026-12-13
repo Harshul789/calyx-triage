@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { caseActivity } from "./agentActivity.js";
+import { canViewInsights } from "./workspace.js";
 
 export const firstRequester = "requester-1";
 const roleNames = { requester: "Requester", product_owner: "Product Owner", engineer: "Engineer", admin: "Admin" };
@@ -85,7 +86,7 @@ function caseView(row, people, approvals, details) {
     id: row.id, title: row.title, owner: row.requester_id, ownerProfile: people.find(person => person.id === row.requester_id),
     updated: timestamp(row.updated_at), spend: (row.cost_nanos || 0) / 1e6,
     type: categories[classification.type] || "Unclassified", reason: classification.reasoning || row.problem,
-    stage: titleCase(row.phase), phase, waiting, waitingText, approvalId: approval?.id,
+    stage: titleCase(row.phase), status: row.status, phase, waiting, waitingText, approvalId: approval?.id,
     escalationReason: row.status === "escalated"
       ? escalation?.payload.reason || lastRun?.payload.reason || "The case was escalated for review." : null,
     failed: lastRun?.payload.status === "failed" && row.status === "active" ? lastRun.payload.reason : "",
@@ -104,26 +105,18 @@ function caseView(row, people, approvals, details) {
 
 async function loadWorkspace(actor, caseId, screen, people, signal) {
   const get = path => api(actor, path, { signal });
-  const [rows, approvals, clock, notices, metrics] = await Promise.all([
-    get("/cases"), get("/approvals"), get("/clock"), get("/notifications"), get("/insights"),
+  const [rows, approvals, clock, notices, metrics, evaluations] = await Promise.all([
+    get("/cases"), get("/approvals"), get("/clock"), get("/notifications"),
+    ...(screen === "/insights" && canViewInsights(people.find(person => person.id === actor))
+      ? [get("/insights"), get("/evaluations")] : []),
   ]);
   const reviews = approvals.map(row => approvalView(row, people));
   const result = {
-    people, approvals: reviews, clock: timestamp(clock.time), metrics, cases: rows.map(row => caseView(row, people, reviews)),
+    people, approvals: reviews, clock: timestamp(clock.time), metrics, evaluations, cases: rows.map(row => caseView(row, people, reviews)),
     reminders: notices.filter(row => /waiting for your decision|still blocked/.test(row.message)).map(row => ({
       approvalId: row.id, caseId: row.case_id, role: actor, text: row.message, time: timestamp(row.created_at),
     })),
-    lessons: [],
   };
-  if (screen === "/insights") {
-    const [lessons, evaluations] = await Promise.all([
-      get("/lessons"), people.find(person => person.id === actor)?.role === "Requester"
-        ? null : get("/evaluations"),
-    ]);
-    result.lessons = lessons.map(row => ({ ...row, status: row.status === "candidate" ? "pending" : row.status,
-      title: row.text, source: row.case_id }));
-    result.evaluations = evaluations;
-  }
   if (caseId) {
     const root = "/cases/" + caseId;
     try {
@@ -176,7 +169,7 @@ export function useConnectedWorkspace(actor, caseId, screen) {
 }
 
 export async function sendAction(action) {
-  const { type, actor, caseId, text, comment, approved, accepted, approvalId, id } = action;
+  const { type, actor, caseId, text, comment, approved, accepted, approvalId } = action;
   const post = (path, body) => api(actor, path, { method: "POST", body });
   const root = "/cases/" + caseId;
   switch (type) {
@@ -192,10 +185,6 @@ export async function sendAction(action) {
       return post(root + "/override", { category: Object.keys(categories).find(key => categories[key] === action.value), reason: action.reason });
     case "retry":
       return post(root + "/run?retry=true");
-    case "advance":
-      return post("/clock", { hours: 24 });
-    case "lesson":
-      return post("/lessons/" + id, { approved });
     default:
       throw new Error("This workspace action is unavailable.");
   }

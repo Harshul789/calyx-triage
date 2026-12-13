@@ -16,6 +16,10 @@ export function canDecide(approval, actor) {
   return approval?.status === "pending" && (actor === approval.role || actor === "admin");
 }
 
+export function canViewInsights(profile) {
+  return profile?.role === "Engineer" || profile?.role === "Admin";
+}
+
 export function hasCaseFile(record) {
   return record.phase === "closed" || (
     record.phase !== "intake" && ["Bug", "Feature", "Enhancement", "Configuration"].includes(record.type)
