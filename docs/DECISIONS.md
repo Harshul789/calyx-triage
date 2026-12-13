@@ -41,3 +41,8 @@
 
 - Used the simulated clock for pending approval reminders and ticket blocker reminders. A timer sends a local notification and preserves the existing approval wait.
 - Added requester confirmation, rejected validation and reopening with the original case history. Ticket delivery readiness requires all generated tickets to be done.
+
+## Phase 7
+
+- Indexed the registered product's sources, historical cases, wiki and approved lessons using local FTS5. The runtime keeps the seeded wiki's historical wording and indexes the business policy separately with higher authority.
+- Kept candidate lessons out of retrieval until Admin approval. Approved lessons and wiki changes are committed with provenance in the runtime knowledge repository, while the audit remains in SQLite.

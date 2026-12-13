@@ -1,6 +1,6 @@
 ---
 name: duplicate
-tools: [record_fact, add_hypothesis, ask_user, send_update, propose_transition, schedule_followup, escalate]
+tools: [record_fact, find_similar_cases, ask_user, send_update, propose_transition, schedule_followup, escalate]
 transitions:
   validation: duplicate_linked
 ---

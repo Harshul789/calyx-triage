@@ -121,6 +121,18 @@ def main(argv=None):
     reopen.add_argument("case_id")
     reopen.add_argument("detail")
     reopen.add_argument("--actor", default="requester-1")
+    search = commands.add_parser("search")
+    search.add_argument("query")
+    search.add_argument("--similar", action="store_true")
+    lesson = commands.add_parser("lesson")
+    lesson.add_argument("id", type=int)
+    lesson.add_argument("--reject", action="store_true")
+    lesson.add_argument("--actor", default="admin")
+    override = commands.add_parser("override")
+    override.add_argument("case_id")
+    override.add_argument("category")
+    override.add_argument("reason")
+    override.add_argument("--actor", default="product-owner")
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -206,6 +218,22 @@ def main(argv=None):
             result = (update_ticket(workflow, args.id, args.actor, args.status, args.blocker)
                       if args.command == "ticket" else reopen_case(workflow, args.case_id, args.actor, args.detail))
             print(json.dumps(result))
+        elif args.command in ("search", "lesson", "override"):
+            from .memory.retrieval import lookup, refresh
+            from .runtime.learning import decide, override_classification
+            from .runtime.workflow import Workflow
+
+            cases = Cases(settings)
+            initialise_knowledge(settings)
+            workflow = Workflow(cases)
+            if args.command == "search":
+                refresh(settings, cases)
+                result = lookup(cases, args.query, similar=args.similar)
+            elif args.command == "lesson":
+                result = decide(settings, workflow, args.id, args.actor, not args.reject)
+            else:
+                result = override_classification(workflow, args.case_id, args.actor, args.category, args.reason)
+            print(json.dumps(result, ensure_ascii=True))
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1

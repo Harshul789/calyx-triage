@@ -118,3 +118,11 @@ CREATE TABLE IF NOT EXISTS tickets (
     description TEXT NOT NULL, assignee TEXT NOT NULL REFERENCES users(id), status TEXT NOT NULL DEFAULT 'todo',
     blocker TEXT, created_at TEXT NOT NULL, UNIQUE(case_id,title)
 );
+
+CREATE TABLE IF NOT EXISTS lessons (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), text TEXT NOT NULL,
+    tags TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'candidate', decided_by TEXT REFERENCES users(id),
+    created_at TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(source UNINDEXED, authority UNINDEXED, body);
+CREATE VIRTUAL TABLE IF NOT EXISTS cases_fts USING fts5(source UNINDEXED, body);

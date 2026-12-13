@@ -1,6 +1,7 @@
 import json
 
 from backend.connectors.sandbox import Sandbox
+from backend.runtime.learning import close_reflection
 
 
 def check_reproduction(settings, cases, case_id, path, params, field, expected):
@@ -50,5 +51,7 @@ def confirm(workflow, case_id, actor, accepted, detail):
                    ("closed" if accepted else "bug_investigation", "closed" if accepted else "active", case_id))
         if not accepted:
             workflow.enqueue(db, case_id, event)
+        else:
+            close_reflection(db, cases, case_id)
     cases.render(case_id)
     return {"case_id": case_id, "accepted": accepted}

@@ -1,5 +1,6 @@
 import json
 from backend.runtime.ownership import notify
+from backend.runtime.learning import close_reflection
 
 
 TARGETS = {
@@ -17,7 +18,12 @@ def condition_met(db, case, target, condition):
             SELECT 1 FROM case_items i WHERE i.case_id=? AND i.kind='hypothesis' AND i.status='supported'
             AND NOT EXISTS(SELECT 1 FROM case_items n WHERE n.supersedes_id=i.id)
             """, (case_id,)).fetchone())
-    if condition in ("ready_for_review", "approved", "validation_passed", "delivery_ready", "fix_failed", "duplicate_linked"):
+    if condition == "validation_passed":
+        return bool(db.execute("""
+            SELECT 1 FROM events WHERE case_id=? AND type='validation_passed' AND id > COALESCE(
+                (SELECT MAX(id) FROM events WHERE case_id=? AND type IN ('case_reopened','validation_failed')),0)
+            """, (case_id, case_id)).fetchone())
+    if condition in ("ready_for_review", "approved", "delivery_ready", "fix_failed", "duplicate_linked"):
         return bool(db.execute("SELECT 1 FROM events WHERE case_id=? AND type=?",
                                (case_id, condition)).fetchone())
     return condition == "allowed"
@@ -40,5 +46,7 @@ def transition(workflow, case_id, actor, playbook, target, reason):
             notify(db, case_id, case["requester_id"], f"Case moved to {target.replace('_', ' ')}. {reason}")
             if status == "active":
                 workflow.enqueue(db, case_id, event)
+            else:
+                close_reflection(db, cases, case_id)
     cases.render(case_id)
     return valid

@@ -11,6 +11,7 @@ tools:
   - ask_user
   - propose_transition
   - escalate
+  - find_similar_cases
 transitions:
   bug_investigation: classification_matches
   config_change: classification_matches
