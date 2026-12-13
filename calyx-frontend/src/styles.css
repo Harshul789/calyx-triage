@@ -252,6 +252,8 @@ button.text-link, button.subtle-link { background: transparent; border: 0; paddi
 .message.requester strong { color: var(--muted); }
 .message-body p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.48; }
 .thinking { display: flex; align-items: center; gap: 7px; color: var(--violet); font-size: .81rem; }
+.chat-stop { align-self: start; border: 1px solid #ead9ab; border-radius: 10px; padding: 12px 15px; background: #fff9e9; }
+.chat-stop p { margin-top: 4px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
 .reply-form { display: flex; gap: 10px; align-items: end; }
 .reply-form textarea { flex: 1; resize: vertical; background: white; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font-size: .85rem; }
 .conversation-action { border-top: 1px solid var(--line); }

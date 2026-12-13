@@ -133,6 +133,10 @@ export function Conversation({ record, actor, dispatch, action, workspace = fals
       </article>)}
       {record.waiting === "agent" && <div className="thinking" role="status">
         Waiting for Gemini…</div>}
+      {record.escalationReason && <div className="chat-stop" role="status">
+        <strong>Gemini stopped this investigation</strong>
+        <p>Recorded reason: {record.escalationReason}</p>
+      </div>}
     </div>
     {action && <div className="conversation-action">{action}</div>}
     <form className="reply-form" onSubmit={send}>
