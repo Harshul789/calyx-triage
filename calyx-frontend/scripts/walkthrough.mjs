@@ -49,14 +49,16 @@ try {
     assert.ok(calls.some(event => /^gemini/i.test(event.payload.model)));
     assert.ok(events.some(event => event.type === "tool_result" && event.payload.tool === "search_knowledge" &&
       event.payload.result.matches?.some(match => match.authority === "sources")));
-    const activity = page.getByRole("dialog", { name: "Agent activity" });
-    assert.equal(await activity.count(), 0);
-    await page.getByRole("button", { name: "Agent activity", exact: true }).click();
+    const conversation = page.locator(".conversation");
+    const activity = conversation.getByRole("region", { name: "Agent activity" });
+    const toggle = conversation.getByRole("button", { name: "Agent activity", exact: true });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await toggle.click();
     await activity.getByText("Preparing intake context", { exact: true }).waitFor();
     await activity.getByText("Sources returned", { exact: true }).first().waitFor();
     const summary = events.findLast(event => event.type === "thought_summary");
     if (summary) await activity.getByText(plainReply(summary.payload.text), { exact: true }).last().waitFor();
-    await page.keyboard.press("Escape");
+    await toggle.click();
     await activity.waitFor({ state: "hidden" });
     console.log(JSON.stringify({ case: id, model: calls.at(-1).payload.model, answer: text,
       thoughtSummaryShown: Boolean(summary) }));

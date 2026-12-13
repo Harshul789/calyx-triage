@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Badge, Button, Empty, Icon, Link, Modal, Tabs, useRouter } from "./ui.jsx";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Badge, Button, Empty, Icon, Link, Tabs, useRouter } from "./ui.jsx";
 import { plainReply } from "./plainText.js";
 import { EXAMPLES, canDecide, demoTime, hasCaseFile } from "./workspace.js";
 
@@ -102,11 +102,12 @@ export function Start({ state, actor, dispatch }) {
 
 function AgentActivity({ entries, running }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
   if (!entries.length && !running) return null;
   return <div className="agent-activity">
-    <Button className="agent-activity-trigger" variant="secondary" aria-haspopup="dialog"
-      onClick={() => setOpen(true)}>Agent activity <Icon name="chevron" size={14} /></Button>
-    {open && <Modal title="Agent activity" className="agent-activity-dialog" close={() => setOpen(false)}>
+    <Button className="agent-activity-trigger" variant="secondary" aria-expanded={open} aria-controls={panelId}
+      onClick={() => setOpen(value => !value)}>Agent activity <Icon name="chevron" size={14} /></Button>
+    <div id={panelId} className="agent-activity-panel" role="region" aria-label="Agent activity" hidden={!open}>
       {entries.length ? <ol aria-label="Recent agent activity">
         {entries.map(entry => <li key={entry.id}>
           <strong>{entry.title}</strong>
@@ -114,7 +115,7 @@ function AgentActivity({ entries, running }) {
           {entry.sources?.length > 0 && <ul>{entry.sources.map(source => <li key={source}>{source}</li>)}</ul>}
         </li>)}
       </ol> : <p className="muted">Waiting for the first update…</p>}
-    </Modal>}
+    </div>
   </div>;
 }
 
