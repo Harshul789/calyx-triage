@@ -6,7 +6,10 @@ import { chromium } from "playwright-core";
 const url = process.env.CALYX_URL || "http://127.0.0.1:5174";
 const executablePath = process.env.CALYX_BROWSER || (process.platform === "win32"
   ? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" : undefined);
-const browser = await chromium.launch({ executablePath });
+const browser = await chromium.launch({
+  executablePath,
+  args: ["--enable-webgl", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+});
 const screenshots = resolve("test-results");
 const requests = new Set();
 const errors = [];
@@ -30,23 +33,29 @@ async function pageFor(options) {
 try {
   const page = await pageFor({ viewport: { width: 1440, height: 980 } });
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  const petal = page.locator(".flower-petal").first();
-  await petal.waitFor();
-  assert.equal(await petal.evaluate(node => getComputedStyle(node).animationName), "petal-bloom");
-  const drift = await petal.evaluate(node => {
-    const animation = node.getAnimations()[0];
-    animation.pause();
-    animation.currentTime = 280;
-    const project = matrix => ({
-      x: matrix.a * 358 + matrix.c * 321 + matrix.e,
-      y: matrix.b * 358 + matrix.d * 321 + matrix.f,
-    });
-    const live = project(node.getCTM());
-    const center = project(node.ownerSVGElement.getCTM());
-    animation.play();
-    return Math.hypot(live.x - center.x, live.y - center.y);
+  const canvas = page.locator('.hero-flower[data-flower-renderer="webgl"][data-flower-bloom="opening"] canvas');
+  await canvas.waitFor();
+  const earlyFrame = await canvas.evaluate(node => {
+    window.dispatchEvent(new Event("resize"));
+    return node.toDataURL();
   });
-  assert.ok(drift < 1, "The moving petal must pivot at the flower center. Observed drift: " + drift);
+  const openFlower = page.locator('.hero-flower[data-flower-renderer="webgl"][data-flower-bloom="open"]');
+  await openFlower.waitFor();
+  const finalFrame = await openFlower.locator("canvas").evaluate(node => {
+    window.dispatchEvent(new Event("resize"));
+    return node.toDataURL();
+  });
+  assert.notEqual(earlyFrame, finalFrame, "The bloom should change the rendered frame.");
+  const font = await page.locator(".hero h1").evaluate(async node => {
+    const faces = await document.fonts.load('500 64px "Crimson Pro Variable"', "Turn borrower");
+    const style = getComputedStyle(node);
+    return { family: style.fontFamily, weight: style.fontWeight, tracking: style.letterSpacing,
+      loaded: faces.some(face => face.status === "loaded") };
+  });
+  assert.equal(font.weight, "500");
+  assert.equal(font.tracking, "normal");
+  assert.match(font.family, /^"Crimson Pro Variable"/);
+  assert.ok(font.loaded);
   await page.locator(".hero-flower").screenshot({ path: screenshots + "/flower.png", animations: "disabled" });
   await page.screenshot({ path: screenshots + "/landing.png", animations: "disabled", fullPage: true });
   await page.getByRole("button", { name: "Request a demo" }).first().click();
@@ -122,7 +131,7 @@ try {
 
   const mobile = await pageFor({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   await mobile.goto(url);
-  assert.equal(await mobile.locator(".flower-petal").first().evaluate(node => getComputedStyle(node).animationName), "none");
+  await mobile.locator('.hero-flower[data-flower-renderer="webgl"][data-flower-bloom="open"]').waitFor();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobile landing should not overflow");
   await mobile.screenshot({ path: screenshots + "/mobile.png", fullPage: true });
   await mobile.getByRole("button", { name: "Request a demo" }).first().click();
@@ -132,9 +141,21 @@ try {
   await mobile.getByRole("button", { name: "Create demo account" }).click();
   await mobile.getByRole("heading", { name: "What’s going wrong?" }).waitFor();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobile Start should not overflow");
+  const fallback = await pageFor({ viewport: { width: 1100, height: 760 } });
+  await fallback.addInitScript(() => {
+    const read = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind.startsWith("webgl") ? null : read.call(this, kind, ...args);
+    };
+  });
+  await fallback.goto(url);
+  const poster = fallback.locator('.hero-flower[data-flower-renderer="poster"] img');
+  await poster.waitFor();
+  await poster.evaluate(node => node.decode());
+  assert.ok(await poster.evaluate(node => node.naturalWidth > 0));
   assert.equal(requests.size, 0, "Browser made external requests: " + [...requests].join(", "));
   assert.deepEqual(errors, []);
-  console.log("Verified both mock account routes, bloom pivot and reduced motion, shared case state, approval/rejection, reminders, lessons, reset, and mobile layout.");
+  console.log("Verified both mock account routes, 3D bloom, local Crimson Pro, reduced motion, static fallback, shared case state, approvals, and mobile layout.");
 } finally {
   await browser.close();
 }

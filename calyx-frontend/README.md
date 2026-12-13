@@ -25,4 +25,6 @@ npm run build
 npm run test:browser
 ```
 
-Run the browser walkthrough while the app is serving on port 5174. It uses the installed Microsoft Edge browser on Windows. Set `CALYX_BROWSER` to a different Chromium executable or `CALYX_URL` to a different preview address. Screenshots go to the ignored `test-results/` folder. Fonts and vector art are bundled locally.
+Run the browser walkthrough while the app is serving on port 5174. It uses the installed Microsoft Edge browser on Windows. Set `CALYX_BROWSER` to a different Chromium executable or `CALYX_URL` to a different preview address. Screenshots go to the ignored `test-results/` folder.
+
+The landing page bundles Crimson Pro, Commissioner, and the Three.js flower locally. Reduced-motion users see the open bloom. Browsers without WebGL display a still exported from the same scene.
