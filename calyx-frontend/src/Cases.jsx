@@ -34,7 +34,7 @@ function RecentChats({ state, actor, active, newChat }) {
       <Button to={newChat ? undefined : "/start"} onClick={newChat && (() => {
         setShowFiles(false);
         newChat();
-      })}>New chat</Button>
+      })}><Icon name="plus" /> New chat</Button>
     </div>
     <div className="history-switch" role="group" aria-label="History view">
       <button type="button" aria-pressed={!showFiles} onClick={() => setShowFiles(false)}>Recent chats</button>

@@ -31,6 +31,7 @@ const icons = {
   send: "m4 12 16-7-5 15-4-6-7-2Zm7 2 9-9",
   dot: "M12 8v.01M12 12v.01M12 16v.01",
   trash: "M4 7h16m-2 0-1 13H7L6 7m3 0V4h6v3m-5 4v5m4-5v5",
+  plus: "M12 5v14M5 12h14",
 };
 
 export function Icon({ name, size = 17 }) {
