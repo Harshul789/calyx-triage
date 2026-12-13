@@ -1,11 +1,14 @@
 import argparse
 import json
+from pathlib import Path
 import sys
 
 from .config import Settings
 from .llm.client import Request
 from .llm.cost import Metered
 from .memory.store import BudgetExceeded, Store
+from .memory.cases import Cases, ITEM_KINDS
+from .memory.knowledge import initialise_knowledge
 
 
 def model_client(settings, mode, fake=None):
@@ -45,6 +48,23 @@ def main(argv=None):
     ping_args = commands.add_parser("ping")
     ping_args.add_argument("--mode", choices=("gemini", "fake", "record", "replay"), default="gemini")
     commands.add_parser("cost")
+    commands.add_parser("init")
+    new = commands.add_parser("new")
+    new.add_argument("title")
+    new.add_argument("--requester", default="requester-1")
+    show = commands.add_parser("show")
+    show.add_argument("case_id")
+    item = commands.add_parser("add-item")
+    item.add_argument("case_id")
+    item.add_argument("kind", choices=sorted(ITEM_KINDS))
+    item.add_argument("text")
+    item.add_argument("--source", required=True)
+    item.add_argument("--status", default="proposed")
+    item.add_argument("--supersedes", type=int)
+    item.add_argument("--artifact", type=int)
+    artifact = commands.add_parser("attach")
+    artifact.add_argument("case_id")
+    artifact.add_argument("path", type=Path)
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -54,6 +74,19 @@ def main(argv=None):
             ping(settings, store, args.mode)
         elif args.command == "cost":
             print(json.dumps(store.cost(), indent=2))
+        elif args.command == "init":
+            print(initialise_knowledge(settings))
+        elif args.command == "new":
+            print(Cases(settings).create(args.title, args.requester))
+        elif args.command == "show":
+            print(Cases(settings).render(args.case_id), end="")
+        elif args.command == "add-item":
+            print(Cases(settings).add_item(
+                args.case_id, args.kind, {"text": args.text}, source=args.source, actor="operator",
+                status=args.status, supersedes=args.supersedes, artifact=args.artifact,
+            ))
+        elif args.command == "attach":
+            print(Cases(settings).add_artifact(args.case_id, args.path.read_text(encoding="utf-8")))
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1
