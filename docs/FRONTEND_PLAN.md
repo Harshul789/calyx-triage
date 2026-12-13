@@ -25,7 +25,7 @@ Build a standalone Calyx demo from the supplied [HTML references](../frontend-in
 - Build the landing page around the reference hero, workflow section, and demo entry. Sample customer names and figures are demo content.
 - Draw the hero flower as layered inline SVG with fine black wireframe petals, a violet core, and a stem. Give each petal a pivot at the flower’s center. Use CSS keyframes to rotate the petals outward, with slight changes in scale and staggered timing. An elastic easing curve should create a small overshoot and settle while preserving the final silhouette from the reference.
 - Play the bloom once on landing entry. Show the fully open pose for reduced-motion users and provide a graceful fully open fallback if the custom easing is unavailable. Check framing on narrow screens so the flower and headline fit together.
-- Build the workspace picker and the mock sign-in and sign-up states in the same visual language. Make the selected workspace visible on the account screen and allow the user to go back and change it. Use sample profiles for entry and keep account inputs out of persistent state.
+- Build the workspace picker and the mock sign-in and sign-up states in the same visual language. Show the selected workspace and a way to change it. Both buttons open Start with the demo requester profile in one click.
 
 **Done when** both landing entry buttons reach Start through the agreed flow, keyboard users can open and dismiss the picker and continue, and the flower visibly blooms with a static reduced-motion state.
 

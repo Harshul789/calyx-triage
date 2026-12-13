@@ -55,8 +55,7 @@ try {
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Demo email").fill("reviewer@calyx.demo");
-  await page.getByLabel("Demo password").fill("demo-password");
+  assert.equal(await page.locator("input").count(), 0);
   await page.getByRole("button", { name: "Sign in to workspace" }).click();
   await page.getByRole("heading", { name: "What’s going wrong?" }).waitFor();
   await page.getByRole("button", { name: "Open system" }).click();
@@ -129,13 +128,10 @@ try {
   await mobile.getByRole("button", { name: "Request a demo" }).first().click();
   await mobile.getByRole("button", { name: "Continue" }).click();
   await mobile.getByRole("link", { name: "Create account" }).click();
-  await mobile.getByLabel("Full name").fill("Demo reviewer");
-  await mobile.getByLabel("Demo email").fill("signup@calyx.demo");
-  await mobile.getByLabel("Demo password").fill("new-demo-password");
+  assert.equal(await mobile.locator("input").count(), 0);
   await mobile.getByRole("button", { name: "Create demo account" }).click();
   await mobile.getByRole("heading", { name: "What’s going wrong?" }).waitFor();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobile Start should not overflow");
-  assert.ok(await mobile.evaluate(() => !Object.values(localStorage).join(" ").includes("new-demo-password")));
   assert.equal(requests.size, 0, "Browser made external requests: " + [...requests].join(", "));
   assert.deepEqual(errors, []);
   console.log("Verified both mock account routes, bloom pivot and reduced motion, shared case state, approval/rejection, reminders, lessons, reset, and mobile layout.");

@@ -95,22 +95,12 @@ export function Account({ enter }) {
       </div>
       <div className="account-card">
         <p className="eyebrow">{WORKSPACE}</p><h1>{formTitle}</h1>
-        <p className="muted">Enter a simulated account to explore the workspace.</p>
+        <p className="muted">Continue with the demo profile to explore this workspace.</p>
         <nav className="account-tabs" aria-label="Account options">
           <Link to="/account" className={!signup ? "selected" : ""} aria-current={!signup ? "page" : undefined}>Sign in</Link>
           <Link to="/account?mode=signup" className={signup ? "selected" : ""} aria-current={signup ? "page" : undefined}>Create account</Link>
         </nav>
-        <form key={String(signup)} className="account-form" onSubmit={event => {
-          event.preventDefault();
-          enter();
-        }}>
-          {signup && <label>Full name<input required type="text" autoComplete="off" placeholder="Demo user" maxLength={80} /></label>}
-          <label>Demo email<input required type="email" autoComplete="off" placeholder="requester@calyx.demo" maxLength={120} /></label>
-          <label>Demo password<input required type="password" autoComplete={signup ? "new-password" : "off"}
-            placeholder="Enter a demo password" minLength={signup ? 8 : 1} maxLength={120} /></label>
-          <Button type="submit" className="wide">{signup ? "Create demo account" : "Sign in to workspace"} <Icon name="arrow" /></Button>
-        </form>
-        <Button variant="secondary" className="wide" onClick={enter}>Use demo account</Button>
+        <Button className="wide" onClick={enter}>{signup ? "Create demo account" : "Sign in to workspace"} <Icon name="arrow" /></Button>
       </div>
     </section>
   </main>;

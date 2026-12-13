@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5174. Choose **Demo Workspace**, then use the demo account or enter simulated account details. The app stores the selected demo role for the tab and stores demo case activity in this browser.
+Open http://127.0.0.1:5174. Choose **Demo Workspace**, then click **Sign in to workspace** or **Create demo account** to enter as the demo requester. The app stores the selected demo role for the tab and stores demo case activity in this browser.
 
 Try the collection dashboard report, stale payoff quote, and split ACH examples on Start. A WhatsApp reminder template report exercises the Admin setting-change path. Submit a clarification answer to see a proposal, then switch to the matching reviewer in the header. Generic reports follow a clarification flow.
 
