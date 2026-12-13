@@ -46,3 +46,8 @@
 
 - Indexed the registered product's sources, historical cases, wiki and approved lessons using local FTS5. The runtime keeps the seeded wiki's historical wording and indexes the business policy separately with higher authority.
 - Kept candidate lessons out of retrieval until Admin approval. Approved lessons and wiki changes are committed with provenance in the runtime knowledge repository, while the audit remains in SQLite.
+
+## Phase 8
+
+- Exposed the durable queue and audit over a localhost FastAPI API. Case visibility is checked for every case-scoped route, including events and artifacts. The selectable header identity is a demo control.
+- Kept sandbox rebuild separate from the HTTP platform reset to avoid deleting an active application checkout.
