@@ -23,6 +23,7 @@ def work_one(settings, cases, model, case_id=None, registry=None):
     from backend.tools.workflow_tools import tools as workflow_tools
     from backend.tools.investigation import tools as investigation_tools
     from backend.tools.fixing import tools as fixing_tools
+    from backend.tools.product import tools as product_tools
 
     workflow = Workflow(cases)
     job = workflow.claim(case_id)
@@ -43,7 +44,8 @@ def work_one(settings, cases, model, case_id=None, registry=None):
     try:
         playbook = load_playbook(settings, job["phase"])
         registry = ({**case_tools.tools(), **conversation.tools(), **workflow_tools(workflow, playbook, actor),
-                     **investigation_tools(settings), **fixing_tools(settings, workflow, playbook)}
+                     **investigation_tools(settings), **fixing_tools(settings, workflow, playbook),
+                     **product_tools(workflow, actor)}
                     if registry is None else registry)
         approved = workflow.approved_action(job)
         if approved:

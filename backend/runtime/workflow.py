@@ -22,7 +22,9 @@ class Workflow:
 
     def case_role(self, db, case, actor):
         role = self.role(db, actor)
-        if role == "requester" and actor != case["requester_id"]:
+        if role == "requester" and actor != case["requester_id"] and not db.execute(
+            "SELECT 1 FROM case_stakeholders WHERE case_id=? AND user_id=?", (case["id"], actor)
+        ).fetchone():
             raise ValueError("This case belongs to another requester.")
         return role
 
@@ -38,8 +40,8 @@ class Workflow:
             self.case_role(db, case, actor)
             if case["status"] in ("closed", "escalated"):
                 raise ValueError("This case is closed or escalated.")
-            if case["waiting_on"] == "approval":
-                raise ValueError("Resolve the pending approval before resuming.")
+            if case["waiting_on"] in ("approval", "conflict"):
+                raise ValueError("Resolve the pending review before resuming.")
             timestamp = now()
             item = db.execute("""
                 INSERT INTO messages (case_id, role, author_id, text, created_at) VALUES (?, 'user', ?, ?, ?)

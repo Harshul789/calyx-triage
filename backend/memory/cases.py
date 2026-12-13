@@ -197,6 +197,20 @@ class Cases(Store):
             history = list(db.execute("""
                 SELECT * FROM events WHERE case_id=? AND type IN ('classified', 'reclassified') ORDER BY id
                 """, (case_id,)))
+            case["related"] = [
+                f"Approval {row['id']} · {row['kind']} · {row['required_role']}"
+                for row in db.execute("SELECT * FROM approvals WHERE case_id=? AND status='pending'", (case_id,))
+            ]
+            prd = db.execute("SELECT version,digest,status FROM prd_versions WHERE case_id=? ORDER BY version DESC LIMIT 1",
+                             (case_id,)).fetchone()
+            if prd:
+                case["related"].append(f"PRD v{prd['version']} · {prd['status']} · digest {prd['digest']}")
+            case["related"].extend(f"PR {row['id']} · {row['status']} · commit {row['commit_sha']}"
+                                   for row in db.execute("SELECT * FROM prs WHERE case_id=? ORDER BY id DESC LIMIT 3",
+                                                         (case_id,)))
+            case["related"].extend(f"Ticket {row['id']} · {row['status']} · {row['title']}"
+                                   for row in db.execute("SELECT * FROM tickets WHERE case_id=? ORDER BY id DESC LIMIT 8",
+                                                         (case_id,)))
             content = render_case(case, items, artifacts, history)
             path = case_directory(self.root, case_id) / "case.md"
             if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != content:

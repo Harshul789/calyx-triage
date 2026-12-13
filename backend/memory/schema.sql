@@ -93,3 +93,28 @@ CREATE TABLE IF NOT EXISTS prs (
     base_commit TEXT NOT NULL, commit_sha TEXT NOT NULL, diff_artifact INTEGER REFERENCES artifacts(id),
     test_artifact INTEGER REFERENCES artifacts(id), status TEXT NOT NULL DEFAULT 'open'
 );
+
+CREATE TABLE IF NOT EXISTS case_stakeholders (
+    case_id TEXT NOT NULL REFERENCES cases(id), user_id TEXT NOT NULL REFERENCES users(id),
+    PRIMARY KEY(case_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS conflicts (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id),
+    requirement_id INTEGER NOT NULL REFERENCES case_items(id), alternative TEXT NOT NULL,
+    stakeholder TEXT NOT NULL REFERENCES users(id), status TEXT NOT NULL DEFAULT 'open',
+    resolved_by TEXT REFERENCES users(id), resolution_id INTEGER REFERENCES case_items(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), recipient TEXT NOT NULL REFERENCES users(id),
+    message TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prd_versions (
+    case_id TEXT NOT NULL REFERENCES cases(id), version INTEGER NOT NULL, sections TEXT NOT NULL,
+    markdown TEXT NOT NULL, digest TEXT NOT NULL, created_by TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', PRIMARY KEY(case_id,version)
+);
+CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), title TEXT NOT NULL,
+    description TEXT NOT NULL, assignee TEXT NOT NULL REFERENCES users(id), status TEXT NOT NULL DEFAULT 'todo',
+    blocker TEXT, created_at TEXT NOT NULL, UNIQUE(case_id,title)
+);

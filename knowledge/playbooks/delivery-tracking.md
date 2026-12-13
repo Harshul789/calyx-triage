@@ -1,6 +1,6 @@
 ---
 name: delivery_tracking
-tools: [record_fact, add_hypothesis, ask_user, send_update, propose_transition, schedule_followup, escalate]
+tools: [record_fact, create_tickets, ask_user, send_update, propose_transition, schedule_followup, escalate]
 transitions:
   validation: delivery_ready
 ---

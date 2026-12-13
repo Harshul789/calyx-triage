@@ -96,6 +96,22 @@ def main(argv=None):
     validation.add_argument("--actor", default="requester-1")
     validation.add_argument("--reject", action="store_true")
     validation.add_argument("--comment", default="")
+    invite = commands.add_parser("invite")
+    invite.add_argument("case_id")
+    invite.add_argument("stakeholder")
+    invite.add_argument("--actor", default="requester-1")
+    agree = commands.add_parser("agree-requirement")
+    agree.add_argument("case_id")
+    agree.add_argument("key")
+    agree.add_argument("--actor", default="product-owner")
+    resolve = commands.add_parser("resolve-conflict")
+    resolve.add_argument("id", type=int)
+    resolve.add_argument("resolution")
+    resolve.add_argument("reason")
+    resolve.add_argument("--actor", default="product-owner")
+    prd = commands.add_parser("prd")
+    prd.add_argument("case_id")
+    prd.add_argument("--diff", nargs=2, type=int)
     args = parser.parse_args(argv)
     settings = Settings.load()
     store = Store(settings.db)
@@ -156,6 +172,23 @@ def main(argv=None):
                 print(json.dumps(confirm(workflow, args.case_id, args.actor, not args.reject, args.comment)))
             else:
                 workflow.set_fault(args.actor, args.name, not args.off)
+        elif args.command in ("invite", "agree-requirement", "resolve-conflict", "prd"):
+            from .runtime.product import ProductWork
+            from .runtime.workflow import Workflow
+
+            product = ProductWork(Workflow(Cases(settings)))
+            if args.command == "invite":
+                product.invite(args.case_id, args.actor, args.stakeholder)
+            elif args.command == "agree-requirement":
+                print(product.agree(args.case_id, args.actor, args.key))
+            elif args.command == "resolve-conflict":
+                print(json.dumps(product.resolve(args.id, args.actor, args.resolution, args.reason)))
+            elif args.diff:
+                print(product.diff(args.case_id, *args.diff), end="")
+            else:
+                versions = product.versions(args.case_id)
+                if versions:
+                    print(versions[-1]["markdown"], end="")
     except (ValueError, RuntimeError, BudgetExceeded) as error:
         print(error, file=sys.stderr)
         return 1

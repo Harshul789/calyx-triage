@@ -33,6 +33,7 @@ def render_case(case, items, links, tail):
             ref = f" · [artifact {item['artifact_id']}](artifacts/{item['artifact_path']})" if item["artifact_path"] else ""
             lines.append(f"- #{item['id']} [{state}] {text} ({provenance}){ref}")
     lines += ["", "## Linked"]
+    lines.extend("- " + item for item in case.get("related", ()))
     for link in links:
         lines.append(f"- [Artifact {link['id']}](artifacts/{link['filename']})")
     lines += ["", "## Next step", f"Waiting on {waiting}." if waiting != "none" else "Continue in " + case["phase"] + "."]

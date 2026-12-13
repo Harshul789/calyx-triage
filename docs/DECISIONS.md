@@ -31,3 +31,8 @@
 - Restricted investigation to registered sandbox sources, read-only bounded SQL, and allowlisted loopback GET requests. Test POST actions require a separate synthetic execution path because WhatsApp writes a delivery row.
 - Bound PR promotion to the tested commit and live base revision. Used a sandbox process supervisor to acknowledge restart and health checks. Deployment failure triggers a Git revert and restart of the reverted revision.
 - Ran trusted backend tests directly for static edits. Testing agent-edited Python requires an operator-configured isolated executable so candidate code cannot inherit access to the platform workspace or secrets.
+
+## Phase 5
+
+- Versioned structured PRD sections and bound review to the latest version and its digest. Ticket creation depends on that approved version.
+- Shared cases require explicit stakeholder membership. Conflicting requirements wait for a Product Owner decision, which appends a superseding item and keeps the original in the case record.
