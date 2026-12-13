@@ -7,6 +7,7 @@ from backend.connectors.sandbox import Sandbox
 from backend.runtime.deploy import Deployer
 from backend.runtime.fixes import Fixes
 from backend.runtime.workflow import Workflow
+from backend.tools.investigation import tools as investigation_tools
 from test_intake import setup
 
 
@@ -41,6 +42,35 @@ def test_connector_blocks_paths_writes_functions_and_unknown_routes(product):
             sandbox.read(path)
     with pytest.raises(ValueError):
         sandbox.call("/api/whatsapp/send")
+
+
+def test_investigation_returns_small_source_files_in_full_and_supports_line_ranges(product):
+    settings, cases, case_id, root = product
+    stylesheet = (root / "app/static/styles.css")
+    text = "/* Existing styling */\n" * 300 + "#dialer .btn-primary { color: white; }\n"
+    stylesheet.write_text(text, encoding="utf-8")
+    read_file = investigation_tools(settings)["read_file"].handler
+    full = read_file(cases, case_id, {"path": "app/static/styles.css"})
+    assert full["evidence"] == text
+    assert full["artifact_id"]
+    segment = read_file(cases, case_id, {"path": "app/static/styles.css", "start_line": 301, "end_line": 301})
+    assert segment["evidence"] == "#dialer .btn-primary { color: white; }\n"
+    with pytest.raises(ValueError, match="line range"):
+        read_file(cases, case_id, {"path": "app/static/styles.css", "start_line": 301, "end_line": 300})
+
+
+def test_large_results_keep_a_valid_utf8_preview_and_full_artifact(product):
+    settings, cases, case_id, root = product
+    text = "₹" * 10_000
+    (root / "app/static/styles.css").write_text(text, encoding="utf-8")
+    result = investigation_tools(settings)["read_file"].handler(cases, case_id, {"path": "app/static/styles.css"})
+    assert result["truncated"]
+    assert "�" not in result["preview"]
+    assert 10_000 < len(result["preview"].encode("utf-8")) <= 12_000
+    with cases.connect() as db:
+        filename = db.execute("SELECT filename FROM artifacts WHERE id=?", (result["artifact_id"],)).fetchone()[0]
+    artifact = settings.root / "cases" / case_id / "artifacts" / filename
+    assert artifact.read_text(encoding="utf-8") == '"' + text + '"'
 
 
 def test_style_fix_binds_tested_revision_and_reverts_failed_deploy(product):

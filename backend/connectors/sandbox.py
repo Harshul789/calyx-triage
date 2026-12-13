@@ -1,4 +1,5 @@
 from contextlib import closing
+from itertools import islice
 import json
 from pathlib import Path
 import re
@@ -11,6 +12,9 @@ import httpx
 
 SOURCE = {"app", "tests", "seed"}
 TOP_LEVEL = {"business_rules.md", "config.yaml", "README.md", "requirements.txt"}
+SOURCE_READ_CHARS = 20_000
+INLINE_EVIDENCE_BYTES = 20_000
+EVIDENCE_PREVIEW_BYTES = 12_000
 GET_PATHS = re.compile(r"^/api/(?:health|meta|kpis|daily|ledger|dpd-buckets|leaderboard|loans|whatsapp/log|customers/[A-Za-z0-9_-]+)$")
 SQL_FUNCTIONS = {"abs", "avg", "coalesce", "count", "date", "datetime", "glob", "instr", "julianday", "length",
                  "like", "lower", "max", "min", "nullif", "round", "strftime", "substr", "sum", "total", "upper"}
@@ -36,10 +40,21 @@ class Sandbox:
             raise ValueError("Path is outside the allowed sandbox files.")
         return resolved
 
-    def read(self, relative):
+    def read(self, relative, *, start_line=1, end_line=None):
         path = self.path(relative, source=True)
+        if start_line < 1 or (end_line is not None and end_line < start_line):
+            raise ValueError("Provide a valid inclusive line range starting at line 1.")
         with path.open(encoding="utf-8") as handle:
-            return handle.read(12000)
+            if start_line == 1 and end_line is None:
+                return handle.read(SOURCE_READ_CHARS)
+            remaining = SOURCE_READ_CHARS
+            chunks = []
+            for line in islice(handle, start_line - 1, end_line):
+                chunks.append(line[:remaining])
+                remaining -= len(chunks[-1])
+                if remaining == 0:
+                    break
+            return "".join(chunks)
 
     def search(self, text, *, logs=False):
         if not text:
@@ -135,6 +150,8 @@ class Sandbox:
 def bounded_result(cases, case_id, result):
     data = json.dumps(result, ensure_ascii=False)
     artifact = cases.add_artifact(case_id, data)
-    if len(data.encode()) <= 1600:
+    encoded = data.encode("utf-8")
+    if len(encoded) <= INLINE_EVIDENCE_BYTES:
         return {"evidence": result, "artifact_id": artifact}
-    return {"preview": data[:1300], "artifact_id": artifact, "truncated": True}
+    preview = encoded[:EVIDENCE_PREVIEW_BYTES].decode("utf-8", errors="ignore")
+    return {"preview": preview, "artifact_id": artifact, "truncated": True}

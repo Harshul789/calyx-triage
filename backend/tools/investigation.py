@@ -11,8 +11,11 @@ def tools(settings):
         return execute
 
     return {
-        "read_file": Tool("Read documented public source or policy in the sandbox.",
-                          arguments({"path": TEXT}), evidence(lambda args: sandbox.read(args["path"]))),
+        "read_file": Tool("Read sandbox source or policy. Small files are returned in full. For a larger file, use inclusive 1-based start_line and end_line.",
+                          arguments({"path": TEXT, "start_line": {"type": "integer", "minimum": 1},
+                                     "end_line": {"type": "integer", "minimum": 1}}, ["path"]),
+                          evidence(lambda args: sandbox.read(args["path"], start_line=args.get("start_line", 1),
+                                                             end_line=args.get("end_line")))),
         "read_config": Tool("Read the live sandbox configuration.", arguments({}),
                             evidence(lambda _: sandbox.read("config.yaml"))),
         "query_db": Tool("Run a read-only SQLite query. Tables include payments, reversals, loans, branches and call_attempts.",
