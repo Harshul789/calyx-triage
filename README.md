@@ -4,6 +4,23 @@ Calyx is an AI-assisted triage workspace for lending operations. Describe a prob
 
 The policy gate can stop actions prompted by an inappropriate request when the action falls outside the active playbook, the user's role, or the approval rules. This workspace uses synthetic data and local demo accounts.
 
+## Workspace and personas
+
+A workspace groups one team's users, connected applications, cases, and approvals. In the planned workspace setup flow, an admin connects the team's application, adds users, and assigns roles. This demo comes with one preconfigured workspace and five users. Use **Switch account** to see what each persona can do.
+
+| Persona | Demo users | What they do |
+| --- | --- | --- |
+| Requester | Asha Rao, Nikhil Das | Report issues, answer follow-up questions, and verify outcomes. |
+| Engineer | Ravi Kumar | Review test evidence and approve tested code changes. |
+| Product Owner | Meera Shah | Clarify requirements and review feature proposals. |
+| Admin | Ananya Shah | Oversee the workspace and review lessons before they become shared knowledge. |
+
+## Recorded demo
+
+I built the **Collections Ops Console** as the connected sandbox for the demo workspace. It uses synthetic lending data and includes a collections dashboard, payments ledger, dialer, and agent leaderboard.
+
+The seven-minute walkthrough shows how Calyx handles a leaderboard bug where **9:05** ranks above **83:23**. It follows the issue from a requester's report through investigation, a tested change, engineering approval, and verification in the sandbox. [Watch the Calyx workflow demo](https://github.com/Harshul789/calyx-triage/releases/tag/demo-v1).
+
 ## Run locally
 
 Use Git, Python 3.11 or later, and Node.js 20 or later. Run these commands in PowerShell from the repository root.
@@ -41,4 +58,4 @@ Push-Location .runtime/sandbox
 Pop-Location
 ```
 
-[Architecture overview](ARCHITECTURE.md) · [Detailed setup](docs/SETUP.md) · [Demo scenarios](docs/FUTURE_TEST_CASES.md) · [Known limitations](docs/LIMITATIONS.md)
+[Business overview (PDF)](output/pdf/Calyx-Assignment-Documentation.pdf) · [Architecture overview](ARCHITECTURE.md) · [Detailed setup](docs/SETUP.md) · [Demo scenarios](docs/FUTURE_TEST_CASES.md) · [Known limitations](docs/LIMITATIONS.md)
