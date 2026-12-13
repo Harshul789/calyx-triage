@@ -434,7 +434,7 @@ Each phase ends with a **git commit** and an entry in `docs/DECISIONS.md` (consi
 - **Goal:** project skeleton and LLM plumbing with cost control.
 - **Build:**
   - `git init`; first commits: sandbox, then docs. Fix `.gitignore` to track `evals/` and ignore `.runtime/`, `cases/`, `.env`.
-  - `backend/config.py`: reads `GEMINI_API_KEY` from `.env`; model id `gemini-flash-latest`; price table; caps.
+  - `backend/config.py`: reads `GOOGLE_API_KEY` from `.env`; model id `gemini-flash-latest`; price table; caps.
   - `schema.sql` + `store.py`.
   - LLM client (Gemini + fake + replay toggle); `llm_calls` logging; global/per-case caps.
   - `cli.py ping`.
