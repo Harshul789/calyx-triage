@@ -8,6 +8,7 @@ from backend.engine.context_builder import ContextLimit, build_request
 from backend.engine.loop import intake
 from backend.engine.playbooks import load_intake
 from backend.llm.client import Reply, ToolCall
+from backend.llm.cost import ModelRequestError
 from backend.llm.fake import Fake
 from backend.memory.cases import Cases
 from backend.tools import case_tools, conversation
@@ -29,7 +30,10 @@ class Scripted:
         self.fake = Fake(replies)
 
     def generate(self, request, **_):
-        return self.fake.generate(request), 0, 1
+        response = self.fake.generate(request)
+        if isinstance(response, Exception):
+            raise response
+        return response, 0, 1
 
 
 def reply(*calls):
@@ -117,3 +121,17 @@ def test_step_cap_and_context_limits(setup):
                     Scripted(reply(("record_fact", {"text": "Test", "source": "requester"}))), case, "Investigate")
     assert result["status"] == "budget_exceeded"
     assert result["steps"] == 1
+
+
+def test_transient_model_failure_retries_without_replaying_case_writes(setup, monkeypatch):
+    settings, cases, case = setup
+    monkeypatch.setattr("backend.engine.loop.sleep", lambda _: None)
+    model = Scripted(
+        ModelRequestError("ServerError HTTP 503", 17, True),
+        reply(("ask_user", {"questions": ["Which reporting date?"]})),
+    )
+    result = intake(settings, cases, model, case, "Dashboard mismatch")
+    assert result["status"] == "done" and result["steps"] == 2
+    timeline = cases.timeline(case)
+    assert [event["payload"]["call_id"] for event in timeline if event["type"] == "llm_call_failed"] == [17]
+    assert [message["role"] for message in cases.recent_messages(case)] == ["user", "agent"]

@@ -1,6 +1,8 @@
 from collections import Counter
+from time import sleep
 
 from backend.llm.client import Exchange
+from backend.llm.cost import ModelRequestError
 from backend.memory.store import BudgetExceeded
 from backend.tools import case_tools, conversation
 
@@ -28,8 +30,21 @@ def intake(settings, cases, model, case_id, text, registry=None):
                                     system=first.system if first else None, messages=first.messages if first else None)
             if first is None:
                 first = request
-            steps += 1
-            reply, cost, call_id = model.generate(request, phase="intake", case_id=case_id, run_id=run_id)
+            for attempt in range(4):
+                if steps >= settings.max_steps:
+                    raise BudgetExceeded("The intake run reached its step cap during model retries.")
+                steps += 1
+                try:
+                    reply, cost, call_id = model.generate(request, phase="intake", case_id=case_id, run_id=run_id)
+                    break
+                except ModelRequestError as error:
+                    cases.event(case_id, "llm_call_failed", "engine", {
+                        "call_id": error.call_id, "run_id": run_id, "reason": str(error), "attempt": attempt + 1,
+                    })
+                    if not error.transient or attempt == 3:
+                        raise
+                    if steps < settings.max_steps:
+                        sleep(2 ** attempt)
             cases.event(case_id, "llm_call", "engine", {
                 "call_id": call_id, "run_id": run_id, "model": reply.model, "estimated_usd": cost / 1e9,
             })

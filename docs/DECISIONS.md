@@ -19,3 +19,4 @@
 - Kept requester questions explicit through the `ask_user` tool. It persists the message and stops the turn. A new CLI message resumes intake using the recorded case and recent messages.
 - Used conservative UTF-8 byte bounds for prompt layers. If case memory exceeds its layer budget, the turn stops with an audit event while the full evidence remains available in SQLite and `case.md`.
 - Kept the model spend ledger across demo resets so repeated trials share the same global cap.
+- Retried transient Gemini responses with bounded backoff. Every attempt has its own stored usage record or reservation and counts toward the run's step cap. Tool execution waits for a successful response.

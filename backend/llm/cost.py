@@ -15,6 +15,13 @@ def token_cost(input_tokens, output_tokens, rates):
     return int(amount.to_integral_value(rounding=ROUND_UP))
 
 
+class ModelRequestError(RuntimeError):
+    def __init__(self, reason, call_id, transient):
+        super().__init__(f"Model request failed ({reason}).")
+        self.call_id = call_id
+        self.transient = transient
+
+
 class Metered:
     def __init__(self, client, store, settings):
         self.client, self.store, self.settings = client, store, settings
@@ -47,7 +54,10 @@ class Metered:
             ambiguous = not isinstance(code, int) or code >= 500 or code == 408
             self.store.finish_call(call_id, status="error", latency=round((perf_counter() - start) * 1000),
                                    error=reason, retain_hold=bool(reserve and ambiguous))
-            raise RuntimeError(f"Model request failed ({reason}).") from None
+            transient = (
+                isinstance(code, int) and (code in (408, 429) or 500 <= code < 600)
+            ) or name in ("ConnectError", "ConnectTimeout", "ReadTimeout", "RemoteProtocolError")
+            raise ModelRequestError(reason, call_id, transient) from None
         cost = token_cost(reply.input_tokens, reply.output_tokens, self.rates(reply.model)) if reserve else 0
         unknown_usage = bool(reserve and reply.input_tokens == 0)
         self.store.finish_call(call_id, status="ok", latency=round((perf_counter() - start) * 1000),
