@@ -8,6 +8,7 @@ import yaml
 
 from backend.connectors.git_ops import Worktrees, git
 from backend.memory.cases import now
+from .cycles import cycle_start
 from .deploy import Deployer
 
 
@@ -22,12 +23,23 @@ class Fixes:
     def attempt(self, case_id, hypothesis, max_attempts):
         with self.cases.connect(write=True) as db:
             self.cases.require(db, case_id)
-            if db.execute("SELECT COUNT(*) FROM fix_attempts WHERE case_id=?", (case_id,)).fetchone()[0] >= max_attempts:
+            boundary = cycle_start(db, case_id)
+            count = db.execute("""
+                SELECT COUNT(*) FROM fix_attempts WHERE case_id=?
+                AND created_at>COALESCE((SELECT created_at FROM events WHERE id=?),'')
+                """, (case_id, boundary)).fetchone()[0]
+            if count >= max_attempts:
                 raise ValueError("This case exhausted the allowed fix attempts.")
             cursor = db.execute("INSERT INTO fix_attempts(case_id,hypothesis,created_at) VALUES(?,?,?)",
                                 (case_id, hypothesis, now()))
             attempt = cursor.lastrowid
-            path, branch, base = self.trees.create(case_id, attempt)
+        try:
+            _, branch, base = self.trees.create(case_id, attempt)
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            with self.cases.connect(write=True) as db:
+                db.execute("DELETE FROM fix_attempts WHERE id=? AND base_commit IS NULL", (attempt,))
+            raise
+        with self.cases.connect(write=True) as db:
             db.execute("UPDATE fix_attempts SET branch=?,base_commit=? WHERE id=?", (branch, base, attempt))
             self.cases._event(db, case_id, "fix_attempt_started", "agent",
                               {"attempt": attempt, "branch": branch, "hypothesis": hypothesis})
@@ -38,6 +50,11 @@ class Fixes:
         row = db.execute("SELECT * FROM fix_attempts WHERE id=? AND case_id=?", (attempt, case)).fetchone()
         if not row:
             raise ValueError("Unknown fix attempt for this case.")
+        boundary = cycle_start(db, case)
+        if boundary and row["created_at"] <= db.execute("SELECT created_at FROM events WHERE id=?", (boundary,)).fetchone()[0]:
+            raise ValueError("This fix attempt belongs to an earlier investigation cycle.")
+        if not row["base_commit"]:
+            raise ValueError("The fix worktree is still being prepared.")
         return row
 
     def path(self, case_id, attempt):
@@ -59,13 +76,14 @@ class Fixes:
 
     def _test_command(self, root, changed):
         external = os.environ.get("TRIAGE_ISOLATED_TEST_RUNNER")
-        if any(path.endswith(".py") for path in changed):
-            if not external:
+        if any(path.lower().endswith(".py") for path in changed):
+            if not external and os.environ.get("TRIAGE_TRUSTED_LOCAL_SANDBOX") != "1":
                 raise ValueError("Python edits require a configured isolated test runner. No candidate code was executed.")
-            executable = Path(external)
-            if not executable.is_absolute() or not executable.is_file() or executable.suffix.lower() in (".ps1", ".cmd", ".bat"):
-                raise ValueError("Configure TRIAGE_ISOLATED_TEST_RUNNER as the absolute path of a trusted executable.")
-            return [str(executable), str(root)]
+            if external:
+                executable = Path(external)
+                if not executable.is_absolute() or not executable.is_file() or executable.suffix.lower() in (".ps1", ".cmd", ".bat"):
+                    raise ValueError("Configure TRIAGE_ISOLATED_TEST_RUNNER as the absolute path of a trusted executable.")
+                return [str(executable), str(root)]
         return [sys.executable, "-m", "pytest", "-q", "--basetemp", str(root / ".pytest_cache" / "triage")]
 
     def tests(self, case_id, attempt):
@@ -146,6 +164,7 @@ class Fixes:
                             (pr_id, case_id, commit)).fetchone()
         if not pr or pr["status"] not in ("open", "merged"):
             raise ValueError("Approval does not match an open PR and its tested commit.")
+            self.get_attempt(db, case_id, pr["attempt_id"])
         if pr["status"] == "merged":
             return {"merged": True, "commit": commit}
         try:
@@ -163,23 +182,58 @@ class Fixes:
         self.cases.render(case_id)
         return {"merged": True, "commit": commit}
 
-    def configure(self, case_id, current, replacement, base):
+    def configure(self, case_id, current, replacement, base, key="whatsapp.reminder_template"):
         if git(self.trees.root, "rev-parse", "HEAD") != base:
             raise ValueError("Config approval no longer matches the live revision.")
         config = self.trees.root / "config.yaml"
-        state = yaml.safe_load((self.trees.root / "data" / "provider_state.json").read_text(encoding="utf-8"))
-        old = yaml.safe_load(config.read_text(encoding="utf-8"))["whatsapp"]["reminder_template"]
-        if old != current or current == replacement or replacement not in state.get("approved_templates", []):
-            raise ValueError("Current value or provider approval does not match the requested change.")
-        attempt = self.attempt(case_id, "Approved WhatsApp template update", 20)["attempt"]
+        text = config.read_text(encoding="utf-8")
+        if len(key.split(".")) < 2 or key.split(".")[0] == "app":
+            raise ValueError("Choose an existing product setting. App paths and listener settings require operator changes.")
+        node, old = yaml.compose(text), yaml.safe_load(text)
+        for part in key.split("."):
+            if not isinstance(node, yaml.MappingNode) or part not in old:
+                raise ValueError("This config key does not exist.")
+            matches = [value for name, value in node.value if name.value == part]
+            if len(matches) != 1:
+                raise ValueError("The config key must resolve to one setting.")
+            node, old = matches[0], old[part]
+        if not isinstance(node, yaml.ScalarNode) or type(old) not in (str, int, float, bool):
+            raise ValueError("Choose an existing string, number, or boolean setting.")
+        value = replacement
+        if type(old) is not str:
+            try:
+                before, value = yaml.safe_load(current), yaml.safe_load(replacement)
+            except yaml.YAMLError:
+                raise ValueError("Provide scalar values matching the type of the setting.") from None
+        else:
+            before = current
+        if type(before) is not type(old) or type(value) is not type(old) or before != old or value == old:
+            raise ValueError("The current value and replacement must match the existing setting type and approved change.")
+        if key == "whatsapp.reminder_template":
+            state = yaml.safe_load((self.trees.root / "data" / "provider_state.json").read_text(encoding="utf-8"))
+            if value not in state.get("approved_templates", []):
+                raise ValueError("The provider has not approved this template.")
+        if key in ("ledger.page_size", "dnd.lookup_latency_ms") and value < (1 if key == "ledger.page_size" else 0):
+            raise ValueError("The replacement is outside the supported range.")
+        if not isinstance(value, (str, bool)) and not (-1e9 <= value <= 1e9):
+            raise ValueError("The replacement must be a finite number within the supported range.")
+        attempt = self.attempt(case_id, "Approved config update: " + key, 20)["attempt"]
         work = self.path(case_id, attempt)
         path = work / "config.yaml"
-        text = path.read_text(encoding="utf-8")
-        original = "  reminder_template: " + current
-        if text.count(original) != 1:
-            raise ValueError("The expected config line could not be located.")
-        path.write_text(text.replace(original, "  reminder_template: " + replacement), encoding="utf-8", newline="\n")
-        commit = self.trees.snapshot(work, "fix(config): update approved WhatsApp reminder template")
+        if path.read_text(encoding="utf-8") != text:
+            raise ValueError("The approved config changed before the update.")
+        rendered = yaml.safe_dump(value, default_flow_style=True, allow_unicode=True).removesuffix("\n...\n").rstrip("\n")
+        updated = text[:node.start_mark.index] + rendered + text[node.end_mark.index:]
+        expected = yaml.safe_load(text)
+        settings = expected
+        parts = key.split(".")
+        for part in parts[:-1]:
+            settings = settings[part]
+        settings[parts[-1]] = value
+        if yaml.safe_load(updated) != expected:
+            raise ValueError("The approved setting could not be updated without changing other values.")
+        path.write_text(updated, encoding="utf-8", newline="\n")
+        commit = self.trees.snapshot(work, "fix(config): update approved setting")
         self.deployer.merge(base, commit, fail=self.workflow.consume_fault("deploy"))
-        self.cases.event(case_id, "approved", "engine", {"commit": commit, "template": replacement})
-        return {"updated": True, "commit": commit}
+        self.cases.event(case_id, "approved", "engine", {"commit": commit, "key": key, "value": value})
+        return {"updated": True, "commit": commit, "key": key}

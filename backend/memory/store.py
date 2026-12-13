@@ -31,6 +31,7 @@ class Store:
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript(schema)
+            db.execute("UPDATE llm_calls SET reserved_nanos=0 WHERE status='error' AND reserved_nanos>0")
 
     def reserve_call(self, *, run_id, case_id, phase, model, amount, global_cap, case_cap):
         with self.connect(write=True) as db:

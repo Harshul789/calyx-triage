@@ -8,7 +8,7 @@ from backend.engine.context_builder import ContextLimit, build_request
 from backend.engine.loop import intake
 from backend.engine.playbooks import load_intake
 from backend.llm.client import Reply, ToolCall
-from backend.llm.cost import ModelRequestError
+from backend.llm.cost import Metered, ModelRequestError
 from backend.llm.fake import Fake
 from backend.memory.cases import Cases
 from backend.tools import case_tools, conversation
@@ -49,13 +49,13 @@ def test_allowed_tools_wait_and_resume(setup):
     model = Scripted(reply(
         ("record_fact", {"text": "Dashboard looks wrong", "source": "requester"}),
         ("ask_user", {"questions": ["Which reporting date?"]}),
-        ("record_fact", {"text": "This call should not run", "source": "requester"}),
+        ("record_fact", {"text": "Record the remaining fact before asking", "source": "requester"}),
     ))
     result = intake(settings, cases, model, case, "Dashboard looks wrong")
     assert result["messages"] == ["1. Which reporting date?"]
     assert result["steps"] == 1
     assert "waiting on user" in cases.render(case)
-    assert "This call should not run" not in cases.render(case)
+    assert "Record the remaining fact before asking" in cases.render(case)
     model = Scripted(reply(("set_classification", {"type": "bug", "confidence": .6, "reasoning": "Reported mismatch"})),
                      Reply("fake", text="I have a concrete example."))
     result = intake(settings, cases, model, case, "The date is 10 December.")
@@ -121,6 +121,40 @@ def test_step_cap_and_context_limits(setup):
                     Scripted(reply(("record_fact", {"text": "Test", "source": "requester"}))), case, "Investigate")
     assert result["status"] == "budget_exceeded"
     assert result["steps"] == 1
+
+
+def test_long_case_uses_compact_prompt_and_keeps_audit_history(setup):
+    settings, cases, case = setup
+    for number in range(22):
+        cases.add_item(case, "fact", {"text": f"Observation {number}: " + "data " * 30}, source="ledger")
+    for number in range(6):
+        cases.add_artifact(case, f"Artifact {number}")
+    request = build_request(settings, cases, case, load_intake(settings), case_tools.tools(), [])
+    assert "Observation 21" in request.system
+    assert "18 older entries" in request.system and "6 artifacts saved" in request.system
+    assert "Observation 0" in cases.render(case) and "Observation 0" not in request.system
+
+
+def test_failed_provider_call_releases_reserved_budget(setup):
+    settings, cases, case = setup
+    (settings.root / "backend").mkdir()
+    shutil.copy(ROOT / "backend" / "pricing.yaml", settings.root / "backend" / "pricing.yaml")
+
+    class Unavailable(Exception):
+        code = 503
+
+    class Provider:
+        billable = True
+
+        def generate(self, _request):
+            raise Unavailable()
+
+    request = build_request(settings, cases, case, load_intake(settings), case_tools.tools(), [])
+    meter = Metered(Provider(), cases, settings)
+    for _ in range(6):
+        with pytest.raises(ModelRequestError, match="503"):
+            meter.generate(request, phase="intake", case_id=case)
+    assert cases.cost()["reserved_nanos"] == 0
 
 
 def test_transient_model_failure_retries_without_replaying_case_writes(setup, monkeypatch):

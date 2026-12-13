@@ -1,5 +1,7 @@
 import asyncio
+from contextlib import asynccontextmanager
 import json
+import logging
 from typing import Annotated
 import yaml
 
@@ -25,6 +27,7 @@ from backend.runtime.workflow import Workflow
 
 
 Actor = Annotated[str, Header(alias="X-User")]
+log = logging.getLogger(__name__)
 
 
 class Text(BaseModel):
@@ -73,7 +76,29 @@ def create_app(settings=None, model_factory=None):
     cases.initialise()
     workflow = Workflow(cases)
     product = ProductWork(workflow)
-    app = FastAPI(title="Triage OS", docs_url=None, redoc_url=None)
+    @asynccontextmanager
+    async def lifespan(_app):
+        async def service_queue():
+            while not stop.is_set():
+                try:
+                    await asyncio.to_thread(drain)
+                except Exception as error:
+                    log.warning("Queue worker iteration failed: %s", type(error).__name__)
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=2)
+                except TimeoutError:
+                    pass
+
+        stop = asyncio.Event()
+        worker = asyncio.create_task(service_queue()) if settings.api_key or model_factory else None
+        try:
+            yield
+        finally:
+            stop.set()
+            if worker is not None:
+                await worker
+
+    app = FastAPI(title="Triage OS", docs_url=None, redoc_url=None, lifespan=lifespan)
     frontend = settings.root / "frontend" / "dist"
     if (frontend / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")

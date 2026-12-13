@@ -4,4 +4,4 @@ tools: [record_fact, read_config, search_logs, approved_templates, sandbox_revis
 transitions:
   validation: approved
 ---
-Establish the current value and intended value, then request Admin review for the exact change.
+Read config and establish the existing dotted key, current value, proposed value, and reason. Bind the proposal to the current Git revision and request Admin approval. For a WhatsApp template, verify provider approval first.

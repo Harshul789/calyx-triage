@@ -68,6 +68,7 @@ def test_style_fix_binds_tested_revision_and_reverts_failed_deploy(product):
 
 def test_python_edits_require_isolated_runner(product, monkeypatch):
     monkeypatch.delenv("TRIAGE_ISOLATED_TEST_RUNNER", raising=False)
+    monkeypatch.delenv("TRIAGE_TRUSTED_LOCAL_SANDBOX", raising=False)
     settings, cases, case, root = product
     service = Fixes(settings, Workflow(cases))
     attempt = service.attempt(case, "Backend change", 3)["attempt"]
@@ -75,6 +76,51 @@ def test_python_edits_require_isolated_runner(product, monkeypatch):
     with pytest.raises(ValueError, match="isolated test runner"):
         service.tests(case, attempt)
     assert (root / "app/main.py").read_text().strip() == "value = 1"
+
+
+def test_trusted_python_fix_reaches_pr_and_reopen_gets_new_attempts(product, monkeypatch):
+    from backend.runtime.ownership import reopen
+
+    settings, cases, case, _ = product
+    monkeypatch.delenv("TRIAGE_ISOLATED_TEST_RUNNER", raising=False)
+    monkeypatch.setenv("TRIAGE_TRUSTED_LOCAL_SANDBOX", "1")
+    monkeypatch.setenv("TRIAGE_TEST_PRIVATE_VALUE", "should stay in the parent")
+    service = Fixes(settings, Workflow(cases))
+    old = service.attempt(case, "Old fix", 1)["attempt"]
+    with cases.connect(write=True) as db:
+        db.execute("UPDATE cases SET status='closed' WHERE id=?", (case,))
+    reopen(service.workflow, case, "requester-1", "The result is incorrect again.")
+    with pytest.raises(ValueError, match="earlier investigation cycle"):
+        service.tests(case, old)
+    attempt = service.attempt(case, "Fix arithmetic", 1)["attempt"]
+    service.edit(case, attempt, "tests/test_value.py", "", """
+import os
+from pathlib import Path
+
+def test_value():
+    assert "TRIAGE_TEST_PRIVATE_VALUE" not in os.environ
+    assert Path("app/main.py").read_text().strip() == "value = 2"
+""", new_file=True)
+    assert not service.tests(case, attempt)["passed"]
+    service.edit(case, attempt, "app/main.py", "value = 1", "value = 2")
+    tested = service.tests(case, attempt)
+    assert tested["passed"]
+    assert service.open_pr(case, attempt, "Fix arithmetic")["commit"] == tested["commit"]
+
+
+def test_config_can_change_an_existing_numeric_setting(product):
+    settings, cases, case, root = product
+    config = root / "config.yaml"
+    original = "app:\n  port: 8100\nledger:\n  page_size: 20 # default\n"
+    config.write_text(original, encoding="utf-8")
+    git(root, "add", "config.yaml")
+    git(root, "commit", "-m", "Add settings")
+    base = git(root, "rev-parse", "HEAD")
+    service = Fixes(settings, Workflow(cases), Deployer(settings, lambda _: None))
+    with pytest.raises(ValueError, match="operator"):
+        service.configure(case, "8100", "8101", base, "app.port")
+    assert service.configure(case, "20", "40", base, "ledger.page_size")["updated"]
+    assert config.read_text() == original.replace("20 #", "40 #")
 
 
 def test_synthetic_probes_use_only_the_registered_paths(product, monkeypatch):

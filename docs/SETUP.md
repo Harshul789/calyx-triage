@@ -40,6 +40,8 @@ Use the [sandbox instructions](../sandbox/README.md) to run the Collections Ops 
 
 Set `TRIAGE_ISOLATED_TEST_RUNNER` to the absolute path of a trusted executable if you have an isolated runner available. It receives the candidate worktree path as its only argument and returns the test result as its exit code. Configure it to copy only the candidate source into a disposable environment and to deny access to platform files, secrets, and external network connections. Static changes can run the trusted baseline backend tests without this setting.
 
+For a trusted synthetic demo on your own machine, set `$env:TRIAGE_TRUSTED_LOCAL_SANDBOX = '1'` in PowerShell before starting the backend. Python fixes then use local pytest in the candidate worktree with the same stripped environment and 120-second test timeout. The external runner takes precedence when configured. Local pytest executes candidate code with your OS permissions.
+
 ## Capture the interface walkthrough
 
 ```powershell

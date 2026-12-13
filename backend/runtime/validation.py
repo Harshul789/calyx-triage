@@ -2,6 +2,7 @@ import json
 
 from backend.connectors.sandbox import Sandbox
 from backend.runtime.learning import close_reflection
+from .cycles import restart_phase
 
 
 def check_reproduction(settings, cases, case_id, path, params, field, expected):
@@ -49,7 +50,7 @@ def confirm(workflow, case_id, actor, accepted, detail):
         event = cases._event(db, case_id, "validation_passed" if accepted else "validation_failed",
                              actor, {"comment": detail})
         db.execute("UPDATE cases SET phase=?,status=?,waiting_on=NULL WHERE id=?",
-                   ("closed" if accepted else "bug_investigation", "closed" if accepted else "active", case_id))
+                   ("closed" if accepted else restart_phase(case), "closed" if accepted else "active", case_id))
         if not accepted:
             workflow.enqueue(db, case_id, event)
         else:

@@ -95,7 +95,10 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                 break
             results = []
             should_stop = False
-            for call in reply.calls:
+            pending = sorted(reply.calls, key=lambda call: bool(
+                registry.get(call.name) and (registry[call.name].ends_run or registry[call.name].needs_approval)
+            ))
+            for index, call in enumerate(pending):
                 key = (call.name, json.dumps(call.args, sort_keys=True))
                 repeats[key] += 1
                 if (repeats[key] >= 3 and call.name in registry and call.name in playbook.tools
@@ -132,10 +135,16 @@ def work_one(settings, cases, model, case_id=None, registry=None):
                               else result.get("stop_reason", "waiting for requester"))
                     should_stop = True
                 if should_stop:
+                    if ends:
+                        for skipped in pending[index + 1:]:
+                            cases.event(case_id, "tool_skipped", "engine", {
+                                "tool": skipped.name, "reason": "Another action already ended this turn.",
+                            })
                     break
             if should_stop:
                 break
-            exchanges.append(Exchange(reply, results))
+            result_by_call = {id(call): result for call, result in zip(pending, results, strict=True)}
+            exchanges.append(Exchange(reply, [result_by_call[id(call)] for call in reply.calls]))
         else:
             state, reason = "budget_exceeded", "The intake run reached its step cap."
     except (BudgetExceeded, ContextLimit) as error:

@@ -183,9 +183,9 @@ class Cases(Store):
             return [{**dict(row), "payload": json.loads(row["payload"])} for row in
                     db.execute("SELECT * FROM events WHERE case_id=? ORDER BY id", (case_id,))]
 
-    def render(self, case_id):
+    def render(self, case_id, *, compact=False):
         # Serialise view writes and reload from SQLite so a delayed render cannot overwrite newer state.
-        with self.connect(write=True) as db:
+        with self.connect(write=not compact) as db:
             case = dict(self.require(db, case_id))
             case["cost_nanos"] = db.execute("SELECT COALESCE(SUM(cost_nanos), 0) FROM llm_calls WHERE case_id=?",
                                             (case_id,)).fetchone()[0]
@@ -211,7 +211,9 @@ class Cases(Store):
             case["related"].extend(f"Ticket {row['id']} · {row['status']} · {row['title']}"
                                    for row in db.execute("SELECT * FROM tickets WHERE case_id=? ORDER BY id DESC LIMIT 8",
                                                          (case_id,)))
-            content = render_case(case, items, artifacts, history)
+            content = render_case(case, items, artifacts, history, compact=compact)
+            if compact:
+                return content
             path = case_directory(self.root, case_id) / "case.md"
             if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != content:
                 atomic_write(path, content)

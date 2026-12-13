@@ -27,6 +27,7 @@ def set_problem(cases, case_id, args):
 
 def tools():
     item = arguments({"text": TEXT, "source": TEXT})
+    hypothesis = {"text": TEXT, "source": TEXT, "supersedes": {"type": "integer", "minimum": 1}}
     return {
         "record_fact": Tool("Record an observed fact with its provenance, such as a requester message.",
                             item, record_item("fact", "observed"), check_item),
@@ -35,7 +36,10 @@ def tools():
         "add_hypothesis": Tool("Record a hypothesis distinct from established facts.",
                                item, record_item("hypothesis", "proposed"), check_item),
         "support_hypothesis": Tool("Record a supported hypothesis with the specific evidence and its source.",
-                                   item, record_item("hypothesis", "supported"), check_item),
+                                   arguments(hypothesis, ["text", "source"]),
+                                   record_item("hypothesis", "supported"), check_item),
+        "refute_hypothesis": Tool("Mark a prior hypothesis refuted. Pass its item ID in supersedes and cite the evidence.",
+                                  arguments(hypothesis), record_item("hypothesis", "refuted"), check_item),
         "record_decision": Tool("Record a proposed decision with provenance.",
                                 item, record_item("decision", "proposed"), check_item),
         "set_problem": Tool("Update the current one-paragraph understanding of the problem.",

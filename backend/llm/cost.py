@@ -51,9 +51,8 @@ class Metered:
             name = type(error).__name__
             code = getattr(error, "code", None)
             reason = f"{name} HTTP {code}" if isinstance(code, int) else name
-            ambiguous = not isinstance(code, int) or code >= 500 or code == 408
             self.store.finish_call(call_id, status="error", latency=round((perf_counter() - start) * 1000),
-                                   error=reason, retain_hold=bool(reserve and ambiguous))
+                                   error=reason)
             transient = (
                 isinstance(code, int) and (code in (408, 429) or 500 <= code < 600)
             ) or name in ("ConnectError", "ConnectTimeout", "ReadTimeout", "RemoteProtocolError")

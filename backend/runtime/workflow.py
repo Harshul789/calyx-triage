@@ -59,6 +59,10 @@ class Workflow:
             db.execute("""
                 UPDATE runs SET status='failed', reason='Worker lease expired', ended_at=? WHERE id=? AND status='running'
                 """, (now(), job["run_id"]))
+            db.execute("""
+                UPDATE llm_calls SET status='error',reserved_nanos=0,error='Worker lease expired'
+                WHERE run_id=? AND status='pending'
+                """, (job["run_id"],))
             status = "pending" if job["attempts"] < 3 else "failed"
             if status == "failed":
                 db.execute("UPDATE cases SET status='escalated', waiting_on=NULL WHERE id=?", (job["case_id"],))

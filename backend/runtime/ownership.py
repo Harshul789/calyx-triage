@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from backend.memory.cases import now
+from .cycles import restart_phase
 
 
 def reminder(db, case_id, purpose, hours=48):
@@ -81,8 +82,9 @@ def reopen(workflow, case_id, actor, detail):
             raise ValueError("Only the requester or an Admin can reopen the case.")
         if case["status"] != "closed":
             raise ValueError("Only a closed case can be reopened.")
-        db.execute("UPDATE cases SET phase='bug_investigation',status='active',waiting_on=NULL WHERE id=?", (case_id,))
+        phase = restart_phase(case)
+        db.execute("UPDATE cases SET phase=?,status='active',waiting_on=NULL WHERE id=?", (phase, case_id))
         event = cases._event(db, case_id, "case_reopened", actor, {"reason": detail})
         workflow.enqueue(db, case_id, event)
     cases.render(case_id)
-    return {"case_id": case_id, "phase": "bug_investigation"}
+    return {"case_id": case_id, "phase": phase}

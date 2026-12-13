@@ -2,6 +2,7 @@ import json
 
 from backend.llm.client import Request
 from backend.llm.replay import request_data
+from backend.memory.case_renderer import clip
 from backend.memory.knowledge import read_knowledge
 
 
@@ -21,7 +22,7 @@ def build_request(settings, cases, case_id, playbook, registry, exchanges, *, sy
             ("Product", read_knowledge(settings, "products/collections-app/product.md"), 1000),
             ("Playbook index", read_knowledge(settings, "playbooks/index.md"), 300),
             ("Active playbook", playbook.body, 1500),
-            ("Case record", cases.render(case_id), 3000),
+            ("Case record", clip(cases.render(case_id, compact=True), 3000), 3000),
         )
         for heading, body, limit in layers:
             if size(body) > limit:
@@ -37,7 +38,13 @@ def build_request(settings, cases, case_id, playbook, registry, exchanges, *, sy
         if not messages:
             messages = [{"role": "user", "text": "Continue processing the recorded case event."}]
     declarations = [registry[name].declaration(name) for name in playbook.tools if name in registry]
-    request = Request(system, messages, declarations, settings.max_output_tokens, list(exchanges))
-    if size(json.dumps(request_data(request), ensure_ascii=False)) > settings.context_tokens:
-        raise ContextLimit("Intake context exceeds the per-call budget.")
-    return request
+    recent = list(exchanges)
+    while True:
+        request = Request(system, messages, declarations, settings.max_output_tokens, recent)
+        if size(json.dumps(request_data(request), ensure_ascii=False)) <= settings.context_tokens:
+            return request
+        if not recent:
+            raise ContextLimit("Intake context exceeds the per-call budget.")
+        if len(recent) == 1:
+            raise ContextLimit("The latest tool exchange exceeds the per-call budget.")
+        recent.pop(0)

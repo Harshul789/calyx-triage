@@ -1,6 +1,10 @@
+from threading import Event
+from time import monotonic, sleep
+
 from fastapi.testclient import TestClient
 
 from backend.api.main import create_app
+from backend.connectors.git_ops import git
 from backend.runtime.workflow import Workflow
 from test_intake import Scripted, reply, setup
 
@@ -12,8 +16,6 @@ def user(actor):
 def test_workflow_sse_case_scope_and_artifact_access(setup):
     settings, cases, existing = setup
     response_model = Scripted(reply(("ask_user", {"questions": ["Which date?"]})))
-    from backend.connectors.git_ops import git
-
     root = settings.runtime / "knowledge"
     git(root, "init", "--quiet")
     with TestClient(create_app(settings, lambda: response_model)) as client:
@@ -44,3 +46,23 @@ def test_approval_and_admin_routes_enforce_roles(setup):
         assert client.post("/api/clock", headers=user("requester-1"), json={"hours": 1}).status_code == 403
         assert client.post("/api/clock", headers=user("admin"), json={"hours": 1}).status_code == 200
         assert client.put("/api/admin/fault/llm", headers=user("engineer")).status_code == 403
+
+
+def test_worker_processes_existing_queue_without_case_requests(setup):
+    settings, cases, case = setup
+    git(settings.runtime / "knowledge", "init", "--quiet")
+    Workflow(cases).submit(case, "A report already in the queue.")
+    started = Event()
+
+    def factory():
+        started.set()
+        return Scripted(reply(("ask_user", {"questions": ["Which date?"]})))
+
+    with TestClient(create_app(settings, factory)):
+        assert started.wait(4)
+        deadline = monotonic() + 4
+        while monotonic() < deadline:
+            if any(event["type"] == "run_finished" for event in cases.timeline(case)):
+                break
+            sleep(.02)
+        assert cases.recent_messages(case)[-1]["text"] == "1. Which date?"
